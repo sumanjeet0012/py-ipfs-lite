@@ -129,6 +129,37 @@ def get_parser() -> argparse.ArgumentParser:
         default=core_defaults.gossipsub_time_to_live,
         help="GossipSub message TTL in seconds",
     )
+    daemon_parser.add_argument(
+        "--enable-relay",
+        action=argparse.BooleanOptionalAction,
+        dest="enable_relay",
+        default=core_defaults.enable_relay,
+        help="Enable Circuit Relay v2 server (hop + stop)",
+    )
+    daemon_parser.add_argument(
+        "--relay-duration",
+        type=int,
+        default=core_defaults.relay_duration,
+        help="Max Circuit Relay v2 connection duration in seconds",
+    )
+    daemon_parser.add_argument(
+        "--relay-data-limit",
+        type=int,
+        default=core_defaults.relay_data_limit,
+        help="Max bytes relayed per Circuit Relay v2 connection",
+    )
+    daemon_parser.add_argument(
+        "--relay-max-circuit-conns",
+        type=int,
+        default=core_defaults.relay_max_circuit_conns,
+        help="Max concurrent relayed circuits",
+    )
+    daemon_parser.add_argument(
+        "--relay-max-reservations",
+        type=int,
+        default=core_defaults.relay_max_reservations,
+        help="Max active Circuit Relay v2 reservations",
+    )
 
     # Add command
     add_parser = subparsers.add_parser(

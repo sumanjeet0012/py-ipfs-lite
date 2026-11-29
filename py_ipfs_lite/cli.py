@@ -297,6 +297,11 @@ def main() -> None:
                 gossipsub_degree_high=parsed_args.gossipsub_degree_high,
                 gossipsub_heartbeat_interval=parsed_args.gossipsub_heartbeat_interval,
                 gossipsub_time_to_live=parsed_args.gossipsub_ttl,
+                enable_relay=parsed_args.enable_relay,
+                relay_duration=parsed_args.relay_duration,
+                relay_data_limit=parsed_args.relay_data_limit,
+                relay_max_circuit_conns=parsed_args.relay_max_circuit_conns,
+                relay_max_reservations=parsed_args.relay_max_reservations,
             )
 
             if parsed_args.api:

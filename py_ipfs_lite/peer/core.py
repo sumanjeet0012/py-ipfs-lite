@@ -88,6 +88,7 @@ class Peer(LifecycleMixin):
         # Pubsub/GossipSub
         self.pubsub: Any = None
         self._gossipsub: Any = None
+        self._relay_protocol: Any = None
         self._pubsub_services: list[Any] = []
         self._pubsub_subscriptions: dict[str, Any] = {}
         # Ring buffer of recent messages per topic, filled by the receive

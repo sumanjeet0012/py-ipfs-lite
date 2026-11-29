@@ -67,6 +67,7 @@ class _PeerState:
         _pubsub_messages: dict[str, deque[Any]]
         _topic_stats: dict[str, dict[str, int]]
         _auto_joined_topics: set[str]
+        _relay_protocol: Any
 
     def _ensure_started(self) -> None:
         if self._state != PeerState.RUNNING:

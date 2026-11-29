@@ -178,6 +178,10 @@ class LifecycleMixin(
             if self.config.enable_pubsub:
                 await self._init_pubsub()
 
+            # Initialize Circuit Relay v2 server if enabled
+            if not self.config.offline and self.config.enable_relay:
+                await self._init_relay()
+
             self._state = PeerState.RUNNING
         except BaseException:
             await self.close()
@@ -345,8 +349,37 @@ class LifecycleMixin(
                             peerstore.close()
                     except Exception as e:
                         logger.debug(f"Error closing peerstore: {e}")
+                self._relay_protocol = None
                 self._nursery = None
                 self._state = PeerState.STOPPED
+
+    async def _init_relay(self) -> None:
+        """Start the Circuit Relay v2 hop/stop protocol service."""
+        from libp2p.relay.circuit_v2.protocol import CircuitV2Protocol
+        from libp2p.relay.circuit_v2.resources import RelayLimits
+        from libp2p.tools.anyio_service import background_trio_service
+
+        if self.host is None:
+            return
+
+        limits = RelayLimits(
+            duration=self.config.relay_duration,
+            data=self.config.relay_data_limit,
+            max_circuit_conns=self.config.relay_max_circuit_conns,
+            max_reservations=self.config.relay_max_reservations,
+        )
+        raw_host: Any = getattr(self.host, "_host", self.host)
+        protocol = CircuitV2Protocol(raw_host, limits=limits, allow_hop=True)
+        await self._exit_stack.enter_async_context(background_trio_service(protocol))
+        self._relay_protocol = protocol
+        logger.info(
+            "Circuit Relay v2 server started "
+            "(duration=%ds, data=%d, max_conns=%d, max_reservations=%d)",
+            limits.duration,
+            limits.data,
+            limits.max_circuit_conns,
+            limits.max_reservations,
+        )
 
     async def bootstrap(self, peers: list[str] | list[Any]) -> None:
         """

@@ -71,6 +71,12 @@ class Config:
     pubsub_persist_topics: bool = True
     # Comma-separated transports, configured via IPFS_LITE_TRANSPORTS.
     transports: str = "tcp,ws,quic"
+    # Circuit Relay v2 server (hop + stop)
+    enable_relay: bool = False
+    relay_duration: int = 3600
+    relay_data_limit: int = 104857600  # 100 MB per circuit
+    relay_max_circuit_conns: int = 64
+    relay_max_reservations: int = 32
 
     def __post_init__(self) -> None:
         if self.reprovide_interval_seconds == 0:
@@ -160,6 +166,35 @@ class Config:
         env_transports = os.getenv("IPFS_LITE_TRANSPORTS")
         if env_transports is not None:
             self.transports = env_transports.strip().lower()
+
+        env_relay = os.getenv("IPFS_LITE_ENABLE_RELAY")
+        if env_relay is not None:
+            self.enable_relay = env_relay.strip().lower() not in (
+                "0",
+                "false",
+                "no",
+                "off",
+            )
+        env_relay_duration = os.getenv("IPFS_LITE_RELAY_DURATION")
+        if env_relay_duration is not None:
+            self.relay_duration = int(env_relay_duration)
+        env_relay_data = os.getenv("IPFS_LITE_RELAY_DATA_LIMIT")
+        if env_relay_data is not None:
+            self.relay_data_limit = int(env_relay_data)
+        env_relay_conns = os.getenv("IPFS_LITE_RELAY_MAX_CIRCUIT_CONNS")
+        if env_relay_conns is not None:
+            self.relay_max_circuit_conns = int(env_relay_conns)
+        env_relay_res = os.getenv("IPFS_LITE_RELAY_MAX_RESERVATIONS")
+        if env_relay_res is not None:
+            self.relay_max_reservations = int(env_relay_res)
+
+        if (
+            self.relay_duration <= 0
+            or self.relay_data_limit <= 0
+            or self.relay_max_circuit_conns <= 0
+            or self.relay_max_reservations <= 0
+        ):
+            raise ValueError("Relay limit parameters must be positive integers.")
 
         try:
             self.blockstore_type = BlockStoreType(self.blockstore_type)
