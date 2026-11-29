@@ -6,7 +6,7 @@ bytes and async streaming — and how to report progress during both `add_file()
 
 **Relevant example:**
 
-- [`examples/12_streaming_large_file.py`](../../examples/12_streaming_large_file.py) —
+- [`examples/12_streaming_large_file.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/12_streaming_large_file.py) —
   adds a 50 MB file with a progress bar, then fetches it via an async streaming iterator
 
 **Run it:**
@@ -183,7 +183,7 @@ ______________________________________________________________________
 - **`add_file()` contains synchronous blocking I/O** in the upstream `MerkleDag.add_file()`
   call. This is a known limitation of the current `py-libp2p` implementation. For
   concurrent ingestion benchmarks, see
-  [`examples/17_concurrent_ingestion_benchmark.py`](../../examples/17_concurrent_ingestion_benchmark.py).
+  [`examples/17_concurrent_ingestion_benchmark.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/17_concurrent_ingestion_benchmark.py).
   The throughput ceiling is set by this upstream constraint, not by `py-ipfs-lite` itself.
 
 - **`get_file()` with `stream=True` is fully async.** Each block fetch is a Bitswap

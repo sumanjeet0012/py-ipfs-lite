@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "py-ipfs-lite"
-version = "0.1.1"
+dynamic = ["version"]
 description = "Embeddable lightweight IPFS peer for Python (bootstrap phase)"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
@@ -58,11 +58,14 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/IPFS-Meshkit/py-ipfs-lite"
-Repository = "https://github.com/IPFS-Meshkit/py-ipfs-lite"
+Homepage = "https://github.com/sumanjeet0012/py-ipfs-lite"
+Repository = "https://github.com/sumanjeet0012/py-ipfs-lite"
 
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "py_ipfs_lite.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["py_ipfs_lite*"]
@@ -107,6 +110,7 @@ known-first-party = ["py_ipfs_lite", "tests"]
 [tool.ruff.lint.per-file-ignores]
 "examples/*" = ["E501", "D", "E402", "F"]
 "tests/*" = ["E501", "D", "E402", "F841"]
+"tests_cross_instance/*" = ["E501"]
 "interop/*" = ["E501", "D", "E402"]
 "py_ipfs_lite/api/*" = ["E501", "E402"]
 "py_ipfs_lite/api/routers/*" = ["E501", "E402"]

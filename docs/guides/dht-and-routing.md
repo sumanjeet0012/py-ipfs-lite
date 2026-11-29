@@ -6,7 +6,7 @@ relying on discovery.
 
 **Relevant examples:**
 
-- [`examples/02_dht_discovery.py`](../../examples/02_dht_discovery.py) — finding content
+- [`examples/02_dht_discovery.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/02_dht_discovery.py) — finding content
   by CID alone via DHT, with no `provider_addr` hint
 
 **Run it:**
@@ -86,7 +86,7 @@ ______________________________________________________________________
 
 ## Example 02: DHT Discovery by CID Alone
 
-[`examples/02_dht_discovery.py`](../../examples/02_dht_discovery.py)
+[`examples/02_dht_discovery.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/02_dht_discovery.py)
 
 This example is the clearest demonstration of the routing layer: Peer B fetches a file
 from Peer A **without being told Peer A's address** — it discovers Peer A through the

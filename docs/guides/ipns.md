@@ -7,9 +7,9 @@ properties of any system you build on top of IPNS.
 
 **Relevant examples:**
 
-- [`examples/15_ipns_mutable_registry.py`](../../examples/15_ipns_mutable_registry.py) —
+- [`examples/15_ipns_mutable_registry.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/15_ipns_mutable_registry.py) —
   publish and resolve a mutable pointer (your entry point)
-- [`examples/18_ipns_trust_boundary.py`](../../examples/18_ipns_trust_boundary.py) —
+- [`examples/18_ipns_trust_boundary.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/18_ipns_trust_boundary.py) —
   adversarial demo showing forged record rejection (the flagship security demo)
 
 **Run them:**
@@ -73,7 +73,7 @@ ______________________________________________________________________
 
 ## Example 15: Mutable Pointer — Your Entry Point
 
-[`examples/15_ipns_mutable_registry.py`](../../examples/15_ipns_mutable_registry.py)
+[`examples/15_ipns_mutable_registry.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/15_ipns_mutable_registry.py)
 
 This example demonstrates the full publish → update → resolve lifecycle using a versioned
 agent registry as the payload.
@@ -153,7 +153,7 @@ ______________________________________________________________________
 
 ## Example 18: Trust Model — The Flagship Security Demo
 
-[`examples/18_ipns_trust_boundary.py`](../../examples/18_ipns_trust_boundary.py)
+[`examples/18_ipns_trust_boundary.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/18_ipns_trust_boundary.py)
 
 This is the most important example in this guide from a security standpoint. It
 demonstrates concretely that `py-ipfs-lite` cannot be fooled into accepting a forged IPNS

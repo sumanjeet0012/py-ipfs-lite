@@ -9,14 +9,14 @@ We use `uv` for dependency management and fast environment resolution.
 1. **Clone the repository:**
 
    ```bash
-   git clone https://github.com/IPFS-Meshkit/py-ipfs-lite.git
+   git clone https://github.com/sumanjeet0012/py-ipfs-lite.git
    cd py-ipfs-lite
    ```
 
 1. **Install dependencies:**
 
    ```bash
-   uv sync
+   uv sync --locked --python 3.12 --extra dev --extra test
    ```
 
    This will create a virtual environment (`.venv`) and install all package dependencies and development tools.
@@ -24,7 +24,7 @@ We use `uv` for dependency management and fast environment resolution.
 1. **Run the tests:**
 
    ```bash
-   uv run pytest
+   uv run --no-sync pytest
    ```
 
 ## Code Style
@@ -34,16 +34,20 @@ We use `ruff` for fast linting and formatting, and `mypy` for static type checki
 To check your code before committing:
 
 ```bash
-uv run ruff check .
-uv run ruff format .
-uv run mypy .
+uv run --no-sync pre-commit run --all-files
 ```
 
 Or just run the full `tox` suite:
 
 ```bash
-uv run tox
+uvx tox
 ```
+
+The cross-instance suite writes data and runs garbage collection. Use two
+disposable test nodes and point `IPFS_LITE_TEST_DEV_URL` and
+`IPFS_LITE_TEST_PROD_URL` at their HTTP APIs. Set `IPFS_LITE_TEST_DEV_ADDR`
+and `IPFS_LITE_TEST_PROD_ADDR` to their swarm multiaddrs including the peer IDs.
+Run the suite with `uv run --no-sync python -m tests_cross_instance.run_all`.
 
 ## Pull Request Expectations
 

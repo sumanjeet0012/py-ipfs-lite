@@ -5,9 +5,9 @@ data from being deleted, and how garbage collection reclaims space.
 
 **Relevant examples:**
 
-- [`examples/04_pin_and_gc.py`](../../examples/04_pin_and_gc.py) — pinning and GC
-- [`examples/05a_localstore_write.py`](../../examples/05a_localstore_write.py) — writing to a filesystem blockstore
-- [`examples/05b_localstore_read.py`](../../examples/05b_localstore_read.py) — reading back after a process restart
+- [`examples/04_pin_and_gc.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/04_pin_and_gc.py) — pinning and GC
+- [`examples/05a_localstore_write.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/05a_localstore_write.py) — writing to a filesystem blockstore
+- [`examples/05b_localstore_read.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/05b_localstore_read.py) — reading back after a process restart
 
 **Run them:**
 
@@ -51,8 +51,8 @@ ______________________________________________________________________
 
 ## Example 05a + 05b: Surviving a Process Restart
 
-[`examples/05a_localstore_write.py`](../../examples/05a_localstore_write.py) +
-[`examples/05b_localstore_read.py`](../../examples/05b_localstore_read.py)
+[`examples/05a_localstore_write.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/05a_localstore_write.py) +
+[`examples/05b_localstore_read.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/05b_localstore_read.py)
 
 These two scripts prove that the filesystem blockstore persists across independent
 Python processes.
@@ -120,7 +120,7 @@ ______________________________________________________________________
 
 ## Example 04: Pinning and Garbage Collection
 
-[`examples/04_pin_and_gc.py`](../../examples/04_pin_and_gc.py)
+[`examples/04_pin_and_gc.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/04_pin_and_gc.py)
 
 ### The problem: blocks accumulate
 

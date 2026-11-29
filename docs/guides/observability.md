@@ -6,11 +6,11 @@ before building a dashboard on them.
 
 **Relevant examples:**
 
-- [`examples/16_metrics_dashboard.py`](../../examples/16_metrics_dashboard.py) — start
+- [`examples/16_metrics_dashboard.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/16_metrics_dashboard.py) — start
   a peer, generate activity, scrape and print the metrics
-- [`examples/17_concurrent_ingestion_benchmark.py`](../../examples/17_concurrent_ingestion_benchmark.py) —
+- [`examples/17_concurrent_ingestion_benchmark.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/17_concurrent_ingestion_benchmark.py) —
   10 agents concurrently writing + background GC, demonstrates safe concurrent operation
-- [`examples/21_resource_footprint.py`](../../examples/21_resource_footprint.py) —
+- [`examples/21_resource_footprint.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/21_resource_footprint.py) —
   memory and CPU at rest and under load, real numbers to cite
 
 **Run them:**
@@ -82,7 +82,7 @@ ______________________________________________________________________
 
 ## Example 16: Scraping Metrics
 
-[`examples/16_metrics_dashboard.py`](../../examples/16_metrics_dashboard.py)
+[`examples/16_metrics_dashboard.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/16_metrics_dashboard.py)
 
 This example starts a peer, generates activity (50 node writes + a GC run), then fetches
 and prints all `ipfs_` metrics:
@@ -140,7 +140,7 @@ ______________________________________________________________________
 
 ## Example 17: Concurrent Ingestion — Safety Under Load
 
-[`examples/17_concurrent_ingestion_benchmark.py`](../../examples/17_concurrent_ingestion_benchmark.py)
+[`examples/17_concurrent_ingestion_benchmark.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/17_concurrent_ingestion_benchmark.py)
 
 This example is framed as a **safety demonstration**, not a performance benchmark.
 It proves that `py-ipfs-lite` does not corrupt the blockstore or deadlock when 10 agents
@@ -192,7 +192,7 @@ ______________________________________________________________________
 
 ## Example 21: Resource Footprint
 
-[`examples/21_resource_footprint.py`](../../examples/21_resource_footprint.py)
+[`examples/21_resource_footprint.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/21_resource_footprint.py)
 
 This example measures the process memory and CPU at four stages using `psutil`:
 

@@ -5,9 +5,9 @@ and consume them with `py-ipfs-lite`, and how they connect to the Filecoin stora
 
 **Relevant examples:**
 
-- [`examples/11_car_export_import.py`](../../examples/11_car_export_import.py) — basic
+- [`examples/11_car_export_import.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/11_car_export_import.py) — basic
   DAG export and offline import
-- [`examples/19_filecoin_pipeline.py`](../../examples/19_filecoin_pipeline.py) — full
+- [`examples/19_filecoin_pipeline.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/19_filecoin_pipeline.py) — full
   AI Agent inference trace → CAR → Filecoin pipeline (the flagship grant-relevant demo)
 
 **Run them:**
@@ -61,7 +61,7 @@ ______________________________________________________________________
 
 ## Example 11: Basic Export and Offline Import
 
-[`examples/11_car_export_import.py`](../../examples/11_car_export_import.py)
+[`examples/11_car_export_import.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/11_car_export_import.py)
 
 This example shows the core CAR workflow: build a DAG, export it, then import it into
 a completely fresh, offline peer and verify it is identical.
@@ -132,16 +132,15 @@ branching factor.
 trio.run(main)
 ```
 
-The `import_car()` call reads the CAR file, writes each block into the local blockstore,
-and returns the root CIDs from the header. After import, any `get_node()` or `get_file()`
-call for a CID in the CAR will be served entirely from local storage — no network access,
-no Bitswap exchange.
+The `import_car()` call validates the archive and its block hashes, writes the verified
+blocks into the local blockstore, and returns the root CIDs from the header. After
+import, `get_node()` and `get_file()` can read the imported blocks from local storage.
 
 ______________________________________________________________________
 
 ## Example 19: AI Agent Filecoin Pipeline — The Flagship Demo
 
-[`examples/19_filecoin_pipeline.py`](../../examples/19_filecoin_pipeline.py)
+[`examples/19_filecoin_pipeline.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/19_filecoin_pipeline.py)
 
 This is the most grant-relevant example in the repository. It demonstrates the complete
 pipeline from AI agent inference → IPLD DAG → CAR export → Filecoin storage, running

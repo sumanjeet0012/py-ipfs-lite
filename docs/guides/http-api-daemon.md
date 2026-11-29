@@ -6,9 +6,9 @@ action via the two shell examples.
 
 **Relevant examples:**
 
-- [`examples/06_http_api.sh`](../../examples/06_http_api.sh) — start a daemon, then
+- [`examples/06_http_api.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/06_http_api.sh) — start a daemon, then
   exercise add, cat, dag/put, dag/get, pin, and GC via `curl`
-- [`examples/07_reprovider.sh`](../../examples/07_reprovider.sh) — watch the background
+- [`examples/07_reprovider.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/07_reprovider.sh) — watch the background
   Reprovider loop re-announce CIDs to the DHT
 
 **Run them:**
@@ -81,7 +81,7 @@ ______________________________________________________________________
 
 ## Example 06: HTTP API in Action
 
-[`examples/06_http_api.sh`](../../examples/06_http_api.sh)
+[`examples/06_http_api.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/06_http_api.sh)
 
 This script starts a daemon on port 8085 (to avoid clashing with a running Kubo on 5001)
 and walks through five operations entirely via `curl`.
@@ -156,7 +156,7 @@ ______________________________________________________________________
 
 ## Example 07: The Reprovider Loop
 
-[`examples/07_reprovider.sh`](../../examples/07_reprovider.sh)
+[`examples/07_reprovider.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/07_reprovider.sh)
 
 The Reprovider is a background task that periodically re-announces all pinned CIDs to
 the DHT, keeping them discoverable. DHT provider records have a TTL of ~24 hours; without

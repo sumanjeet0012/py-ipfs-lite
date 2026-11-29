@@ -6,9 +6,9 @@ means, and walks through two concrete examples proving it works in both directio
 
 **Relevant examples:**
 
-- [`examples/09_kubo_interop.py`](../../examples/09_kubo_interop.py) — simple two-way
+- [`examples/09_kubo_interop.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/09_kubo_interop.py) — simple two-way
   exchange with a live Kubo daemon via the `ipfs` CLI
-- [`examples/20_kubo_round_trip.py`](../../examples/20_kubo_round_trip.py) — the
+- [`examples/20_kubo_round_trip.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/20_kubo_round_trip.py) — the
   full round-trip demo using both DAG-JSON and UnixFS DAG-PB (the flagship interop demo)
 
 **Prerequisites:** A running Kubo daemon on localhost port 5001.
@@ -61,7 +61,7 @@ ______________________________________________________________________
 
 ## Example 09: Simple Kubo Interop
 
-[`examples/09_kubo_interop.py`](../../examples/09_kubo_interop.py)
+[`examples/09_kubo_interop.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/09_kubo_interop.py)
 
 This is the simpler of the two examples. It uses the `ipfs` CLI subprocess to let Kubo
 participate, making the mechanics easy to follow.
@@ -124,7 +124,7 @@ ______________________________________________________________________
 
 ## Example 20: Full Round-Trip Demo — The Flagship
 
-[`examples/20_kubo_round_trip.py`](../../examples/20_kubo_round_trip.py)
+[`examples/20_kubo_round_trip.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/20_kubo_round_trip.py)
 
 This is the definitive interop proof. Instead of shelling out to the CLI, it establishes
 a **direct libp2p connection** between `py-ipfs-lite` and Kubo at the protocol level, then
@@ -250,11 +250,11 @@ ______________________________________________________________________
 
 The `interop/` directory contains the automated test scripts used during development:
 
-| Script                                                               | What it tests                                  |
-| -------------------------------------------------------------------- | ---------------------------------------------- |
-| [`interop/run_kubo_interop.sh`](../../interop/run_kubo_interop.sh)   | Full Kubo ↔ Python exchange                    |
-| [`interop/run_py_py_interop.sh`](../../interop/run_py_py_interop.sh) | Python peer ↔ Python peer exchange             |
-| [`interop/py_peer.py`](../../interop/py_peer.py)                     | Standalone Python peer for the interop scripts |
+| Script                                                                                                                 | What it tests                                  |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [`interop/run_kubo_interop.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/interop/run_kubo_interop.sh)   | Full Kubo ↔ Python exchange                    |
+| [`interop/run_py_py_interop.sh`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/interop/run_py_py_interop.sh) | Python peer ↔ Python peer exchange             |
+| [`interop/py_peer.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/interop/py_peer.py)                     | Standalone Python peer for the interop scripts |
 
 To reproduce:
 
@@ -269,6 +269,12 @@ bash interop/run_kubo_interop.sh
 ______________________________________________________________________
 
 ## Common Issues
+
+### IPNS resolution across implementations
+
+The locked py-libp2p DHT accepts UTF-8 routing keys. Kubo uses binary IPNS
+routing keys. The IPNS examples in this checkout use py-ipfs-lite peers.
+[IPNS record and protocol specification](https://specs.ipfs.tech/ipns/ipns-record/)
 
 ### Handshake fails immediately
 

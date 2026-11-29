@@ -52,7 +52,7 @@ ______________________________________________________________________
 
 ## Example 08: Verifiable Inference — Your Entry Point
 
-[`examples/08_verifiable_inference.py`](../../examples/08_verifiable_inference.py)
+[`examples/08_verifiable_inference.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/08_verifiable_inference.py)
 
 This is the simplest demonstration of the core idea: store an inference event as a DAG-CBOR
 node and prove that neither the prompt nor the response was altered after the fact.
@@ -120,7 +120,7 @@ ______________________________________________________________________
 
 ## Example 13: Agent Memory Chain — The Flagship Demo
 
-[`examples/13_agent_memory_chain.py`](../../examples/13_agent_memory_chain.py)
+[`examples/13_agent_memory_chain.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/13_agent_memory_chain.py)
 
 This is the most important example in this guide for a conference or grant audience. It
 demonstrates a **linked conversation memory chain**: each turn of an agent conversation
@@ -235,7 +235,7 @@ ______________________________________________________________________
 
 ## Example 14: Distributed RAG — Scaling to Multiple Peers
 
-[`examples/14_distributed_rag.py`](../../examples/14_distributed_rag.py)
+[`examples/14_distributed_rag.py`](https://github.com/sumanjeet0012/py-ipfs-lite/blob/main/examples/14_distributed_rag.py)
 
 This example scales the single-node concept to a two-peer setup: an **Indexer** peer
 indexes document chunks into IPLD, and a separate **Retriever** peer fetches and queries
