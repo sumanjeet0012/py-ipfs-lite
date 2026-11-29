@@ -45,13 +45,27 @@ class PubsubMixin(_PeerState):
             logger.warning("Cannot init pubsub without a host and nursery")
             return
 
-        from libp2p.custom_types import TProtocol
+        from libp2p.pubsub.gossipsub import (
+            PROTOCOL_ID,
+            PROTOCOL_ID_V11,
+            PROTOCOL_ID_V12,
+            PROTOCOL_ID_V13,
+            PROTOCOL_ID_V14,
+            PROTOCOL_ID_V20,
+        )
 
-        # Use meshsub/1.1.0 (GossipSub v1.1) for good compatibility
-        protocol_id = TProtocol("/meshsub/1.1.0")
+        # Register all supported GossipSub protocol versions (newest preferred)
+        protocols = [
+            PROTOCOL_ID_V20,
+            PROTOCOL_ID_V14,
+            PROTOCOL_ID_V13,
+            PROTOCOL_ID_V12,
+            PROTOCOL_ID_V11,
+            PROTOCOL_ID,
+        ]
 
         self._gossipsub = GossipSub(
-            protocols=[protocol_id],
+            protocols=protocols,
             degree=self.config.gossipsub_degree,
             degree_low=self.config.gossipsub_degree_low,
             degree_high=self.config.gossipsub_degree_high,
@@ -73,7 +87,7 @@ class PubsubMixin(_PeerState):
         # Wait for services to start
         await trio.sleep(1)
 
-        logger.info(f"Pubsub ready with GossipSub ({protocol_id})")
+        logger.info("Pubsub ready with GossipSub (%s)", [str(p) for p in protocols])
 
         # Subscribe to configured topics
         for topic in self.config.pubsub_topics:
