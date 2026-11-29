@@ -131,5 +131,8 @@ disallow_any_generics = true
 incremental = false
 ignore_missing_imports = true
 
+[tool.uv]
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
 [tool.uv.workspace]
 members = []
