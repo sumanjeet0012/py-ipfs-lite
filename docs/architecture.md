@@ -20,7 +20,7 @@ a user or embedding application interacts with goes through `Peer`.
 | Interface    | Responsibility                                       | Default implementation                                                    |
 | ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------- |
 | `Host`       | libp2p network layer: identity, connections, streams | `HostAdapter` wrapping py-libp2p's `BasicHost`                            |
-| `Routing`    | Content discovery and DHT / IPNI interaction         | `TieredRouting` ([DHT + IPNI]) or bare `RoutingAdapter`                   |
+| `Routing`    | Content discovery and DHT / IPNI interaction         | `TieredRouting` (\[DHT + IPNI\]) or bare `RoutingAdapter`                 |
 | `BlockStore` | Persistent or in-memory raw block storage            | `BlockStoreAdapter` wrapping `FilesystemBlockStore` or `MemoryBlockStore` |
 | `Exchange`   | Bitswap: fetching blocks from remote peers           | `ExchangeAdapter` wrapping py-libp2p's `BitswapClient`                    |
 | `DagService` | DAG construction and traversal                       | py-libp2p's `MerkleDag`                                                   |
