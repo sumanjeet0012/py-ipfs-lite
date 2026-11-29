@@ -67,6 +67,7 @@ nav:
     - guides/streaming-large-files.md
   - Reference:
     - reference/cli.md
+    - reference/env-vars.md
     - reference/examples-index.md
     - reference/http-api.md
     - reference/python-sdk.md

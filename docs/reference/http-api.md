@@ -497,4 +497,41 @@ scrape_configs:
 ```
 
 For the full list of exposed metrics and what they mean, see the
-[Observability guide](../guides/observability.md) *(coming in Phase 3)*.
+[Observability guide](../guides/observability.md). (`GET /metrics` is also available as an alias for `GET /debug/metrics/prometheus`.)
+
+______________________________________________________________________
+
+## Additional Endpoints
+
+The following endpoints are also implemented in the HTTP API server (see `/docs` OpenAPI UI when running the daemon for full request/response schemas):
+
+| Category | Method(s)                 | Path                                                    | Description                                        |
+| -------- | ------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| Files    | `GET` / `POST`            | `/api/v0/ls`                                            | List links in a UnixFS directory or DAG object     |
+| DAG      | `GET` / `POST`            | `/api/v0/dag/export`                                    | Stream a DAG as a CARv1 archive                    |
+| DAG      | `POST`                    | `/api/v0/dag/import`                                    | Import a CARv1 archive into the blockstore         |
+| DAG      | `GET` / `POST`            | `/api/v0/refs`                                          | List outgoing CID references from a DAG node       |
+| Blocks   | `GET` / `POST`            | `/api/v0/block/get`                                     | Fetch raw block bytes by CID                       |
+| Blocks   | `POST`                    | `/api/v0/block/put`                                     | Store raw block bytes and return its CID           |
+| Pins     | `GET` / `POST`            | `/api/v0/pin/ls`                                        | List pinned CIDs (filterable by `type`)            |
+| DHT      | `POST`                    | `/api/v0/dht/provide`                                   | Announce a CID as a provider on the DHT            |
+| PubSub   | `GET` / `POST`            | `/api/v0/pubsub/ls`                                     | List subscribed PubSub topics and per-topic stats  |
+| PubSub   | `POST`                    | `/api/v0/pubsub/pub`                                    | Publish a message to a PubSub topic                |
+| PubSub   | `GET` / `POST`            | `/api/v0/pubsub/sub`                                    | Subscribe to a topic and/or read buffered messages |
+| PubSub   | `DELETE` / `POST`         | `/api/v0/pubsub/sub`, `/api/v0/pubsub/unsub`            | Unsubscribe from a PubSub topic                    |
+| Swarm    | `POST`                    | `/api/v0/swarm/connect`                                 | Connect to a peer multiaddr                        |
+| Swarm    | `POST`                    | `/api/v0/swarm/disconnect`                              | Disconnect from a peer multiaddr                   |
+| Swarm    | `POST`                    | `/api/v0/swarm/protect`                                 | Protect a peer from connection pruning             |
+| Swarm    | `POST`                    | `/api/v0/swarm/unprotect`                               | Remove connection protection from a peer           |
+| Swarm    | `GET` / `POST`            | `/api/v0/swarm/protection`                              | Inspect connection protection status               |
+| Swarm    | `GET` / `POST` / `DELETE` | `/api/v0/swarm/tags` (`POST /api/v0/swarm/tags/remove`) | Inspect, add, or remove peer connection tags       |
+| Swarm    | `GET` / `POST`            | `/api/v0/swarm/connection_stats`                        | Per-peer connection statistics                     |
+| Swarm    | `GET` / `POST`            | `/api/v0/swarm/stream_stats`                            | Open stream counts and transport breakdown         |
+| Swarm    | `GET` / `POST`            | `/api/v0/swarm/connection_metrics`                      | Connection manager and admission metrics           |
+| Debug    | `GET` / `POST`            | `/api/v0/debug/connection-stats`, `/debug/conns`        | Connection diagnostics                             |
+| Debug    | `GET` / `POST`            | `/api/v0/debug/peerstore`                               | Inspect persistent peerstore entries               |
+| Debug    | `GET` / `POST`            | `/api/v0/debug/routing_table`                           | Inspect KadDHT routing table peers                 |
+| Debug    | `GET`                     | `/api/v0/debug/memory`                                  | Overall memory summary                             |
+| Debug    | `GET`                     | `/api/v0/debug/memory/profile`                          | Tracemalloc and subsystem memory breakdown         |
+| Debug    | `GET`                     | `/api/v0/debug/memory/retention`                        | Object ownership & native allocator diagnostics    |
+| Debug    | `GET`                     | `/api/v0/debug/memory/leak`                             | Leak watcher verdict and trend diagnostics         |

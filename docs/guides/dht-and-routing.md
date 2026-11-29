@@ -65,20 +65,20 @@ IPFS nodes, and exposes them via a simple HTTP API (IPIP-337).
   Ephemeral or private content will not appear here. `py-ipfs-lite` does not *submit*
   to IPNI (the `provide()` call on `DelegatedHTTPRouting` is intentionally a no-op —
   IPNI requires authentication to accept provider records).
-- **Can be disabled:** `Config(use_ipni=False)` removes IPNI from the stack entirely,
-  leaving only KadDHT.
+- **Opt-in:** IPNI is disabled by default (`use_ipni=False`) to avoid unexpected
+  outbound HTTP calls; pass `Config(use_ipni=True)` (or `--ipni` on the CLI) to enable it.
 
 ```python
-# Default: KadDHT + IPNI
+# Default: KadDHT only (no outbound HTTP requests to cid.contact)
 peer = Peer(Config(), listen_addrs=["/ip4/0.0.0.0/tcp/4001"])
 
-# KadDHT only — no outbound HTTP requests to cid.contact
-peer = Peer(Config(use_ipni=False), listen_addrs=["/ip4/0.0.0.0/tcp/4001"])
+# KadDHT + IPNI (cid.contact)
+peer = Peer(Config(use_ipni=True), listen_addrs=["/ip4/0.0.0.0/tcp/4001"])
 
 # Custom IPNI endpoint (e.g. a private indexer)
 peer = Peer(
-    Config(ipni_endpoint="https://my-private-indexer.example.com"),
-    listen_addrs=["/ip4/0.0.0.0/tcp/4001"]
+    Config(use_ipni=True, ipni_endpoint="https://my-private-indexer.example.com"),
+    listen_addrs=["/ip4/0.0.0.0/tcp/4001"],
 )
 ```
 

@@ -21,9 +21,10 @@ ______________________________________________________________________
 
 Available on every subcommand.
 
-| Flag      | Type | Default | Description                                   |
-| --------- | ---- | ------- | --------------------------------------------- |
-| `--debug` | bool | `false` | Enable debug-level logging for all components |
+| Flag         | Type | Default | Description                                    |
+| ------------ | ---- | ------- | ---------------------------------------------- |
+| `--debug`    | bool | `false` | Enable debug-level logging for all components  |
+| `--log-file` | str  | `None`  | Path to a file to store logs instead of stdout |
 
 ______________________________________________________________________
 
@@ -31,15 +32,15 @@ ______________________________________________________________________
 
 Shared by all subcommands.
 
-| Flag                | Type | Default                | Description                                                                                     |
-| ------------------- | ---- | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `--port`            | int  | `0` (random)           | P2P listening port. `0` picks a random free port                                                |
-| `--seed`            | str  | `None`                 | Deterministic seed for the peer's Ed25519 identity key. Same seed → same PeerID across restarts |
-| `--offline`         | bool | `false`                | Disable all network activity (DHT, Bitswap, IPNI)                                               |
-| `--blockstore-type` | str  | `filesystem`           | `filesystem` (persistent) or `memory` (ephemeral)                                               |
-| `--blockstore-path` | str  | `.py_ipfs_lite/blocks` | Directory for the filesystem blockstore                                                         |
-| `--no-ipni`         | bool | `false`                | Disable IPNI (cid.contact) routing. Only KadDHT will be used                                    |
-| `--ipni-endpoint`   | str  | `https://cid.contact`  | IPNI HTTP endpoint URL                                                                          |
+| Flag                   | Type | Default                | Description                                                                                     |
+| ---------------------- | ---- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `--port`               | int  | `0` (random)           | P2P listening port. `0` picks a random free port                                                |
+| `--seed`               | str  | `None`                 | Deterministic seed for the peer's Ed25519 identity key. Same seed → same PeerID across restarts |
+| `--offline`            | bool | `false`                | Disable all network activity (DHT, Bitswap, IPNI)                                               |
+| `--blockstore-type`    | str  | `filesystem`           | `filesystem` (persistent) or `memory` (ephemeral)                                               |
+| `--blockstore-path`    | str  | `.py_ipfs_lite/blocks` | Directory for the filesystem blockstore                                                         |
+| `--ipni` / `--no-ipni` | bool | `false`                | Enable (`--ipni`) or disable (`--no-ipni`) IPNI (`cid.contact`) HTTP delegated routing          |
+| `--ipni-endpoint`      | str  | `https://cid.contact`  | IPNI HTTP endpoint URL                                                                          |
 
 ______________________________________________________________________
 
@@ -55,12 +56,19 @@ uv run py-ipfs-lite daemon [flags]
 
 All common flags, plus:
 
-| Flag                   | Type | Default       | Description                                                    |
-| ---------------------- | ---- | ------------- | -------------------------------------------------------------- |
-| `--api`                | bool | `false`       | Enable the Kubo-compatible HTTP API server                     |
-| `--api-host`           | str  | `127.0.0.1`   | Host address to bind the HTTP API to                           |
-| `--api-port`           | int  | `5001`        | Port for the HTTP API server                                   |
-| `--reprovide-interval` | int  | `43200` (12h) | Seconds between DHT re-announce cycles. Set to `-1` to disable |
+| Flag                                     | Type  | Default       | Description                                                    |
+| ---------------------------------------- | ----- | ------------- | -------------------------------------------------------------- |
+| `--api`                                  | bool  | `false`       | Enable the Kubo-compatible HTTP API server                     |
+| `--api-host`                             | str   | `127.0.0.1`   | Host address to bind the HTTP API to                           |
+| `--api-port`                             | int   | `5001`        | Port for the HTTP API server                                   |
+| `--reprovide-interval`                   | int   | `43200` (12h) | Seconds between DHT re-announce cycles. Set to `-1` to disable |
+| `--enable-pubsub` / `--no-enable-pubsub` | bool  | `false`       | Enable Pubsub / GossipSub                                      |
+| `--pubsub-topics`                        | str   | `None`        | Comma-separated pubsub topics to subscribe to                  |
+| `--gossipsub-degree`                     | int   | `6`           | GossipSub mesh degree (target peers in mesh)                   |
+| `--gossipsub-degree-low`                 | int   | `4`           | GossipSub mesh degree low bound                                |
+| `--gossipsub-degree-high`                | int   | `12`          | GossipSub mesh degree high bound                               |
+| `--gossipsub-heartbeat-interval`         | float | `1.0`         | GossipSub heartbeat interval in seconds                        |
+| `--gossipsub-ttl`                        | int   | `60`          | GossipSub message TTL in seconds                               |
 
 ### Examples
 
@@ -83,8 +91,8 @@ uv run py-ipfs-lite daemon --api --blockstore-type memory
 # Offline mode (useful for CAR-only workflows)
 uv run py-ipfs-lite daemon --offline --blockstore-type memory
 
-# Disable IPNI, use DHT only
-uv run py-ipfs-lite daemon --api --no-ipni
+# Enable IPNI HTTP delegated routing alongside KadDHT
+uv run py-ipfs-lite daemon --api --ipni
 ```
 
 ______________________________________________________________________

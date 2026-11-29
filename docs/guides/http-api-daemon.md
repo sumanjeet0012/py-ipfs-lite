@@ -74,7 +74,7 @@ to daemon operation:
 | `--blockstore-type`    | `filesystem`           | `filesystem` (persistent) or `memory` (ephemeral)                |
 | `--blockstore-path`    | `.py_ipfs_lite/blocks` | Filesystem blockstore directory                                  |
 | `--reprovide-interval` | `43200` (12 h)         | Seconds between DHT re-announcements. `-1` to disable            |
-| `--no-ipni`            | off                    | Disable IPNI (cid.contact) routing                               |
+| `--ipni` / `--no-ipni` | off                    | Enable or disable IPNI (`cid.contact`) delegated routing         |
 | `--offline`            | off                    | Disable all networking                                           |
 
 ______________________________________________________________________

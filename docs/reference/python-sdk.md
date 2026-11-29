@@ -416,11 +416,11 @@ class Config:
     offline: bool = False
     reprovide_interval_seconds: int = 43200
     reprovider_strategy: str = "all"
-    conn_mgr_high_water: int = 900
-    conn_mgr_low_water: int = 600
+    conn_mgr_high_water: int = 100
+    conn_mgr_low_water: int = 50
     blockstore_type: str = "filesystem"
     blockstore_path: str | None = ".py_ipfs_lite/blocks"
-    use_ipni: bool = True
+    use_ipni: bool = False
     ipni_endpoint: str = "https://cid.contact"
     default_timeout: float = 30.0
 ```
@@ -430,11 +430,11 @@ class Config:
 | `offline`                    | `bool`        | `False`                  | Disable all network activity (DHT, Bitswap, IPNI). Useful for testing and CAR-only workflows |
 | `reprovide_interval_seconds` | `int`         | `43200` (12h)            | How often the Reprovider re-announces all pinned blocks to the DHT. Set to `-1` to disable   |
 | `reprovider_strategy`        | `str`         | `"all"`                  | Which blocks to announce. Only `"all"` is currently active                                   |
-| `conn_mgr_high_water`        | `int`         | `900`                    | Maximum number of connections before pruning begins                                          |
-| `conn_mgr_low_water`         | `int`         | `600`                    | Target connection count after pruning                                                        |
+| `conn_mgr_high_water`        | `int`         | `100`                    | Maximum number of connections before pruning begins                                          |
+| `conn_mgr_low_water`         | `int`         | `50`                     | Target connection count after pruning                                                        |
 | `blockstore_type`            | `str`         | `"filesystem"`           | `"filesystem"` for disk persistence, `"memory"` for ephemeral in-process storage             |
 | `blockstore_path`            | `str \| None` | `".py_ipfs_lite/blocks"` | Directory for the filesystem blockstore. Ignored when `blockstore_type="memory"`             |
-| `use_ipni`                   | `bool`        | `True`                   | Enable IPNI (`cid.contact`) as a routing layer alongside KadDHT                              |
+| `use_ipni`                   | `bool`        | `False`                  | Enable IPNI (`cid.contact`) as a routing layer alongside KadDHT                              |
 | `ipni_endpoint`              | `str`         | `"https://cid.contact"`  | IPNI HTTP endpoint (IPIP-337)                                                                |
 | `default_timeout`            | `float`       | `30.0`                   | Default per-operation timeout in seconds                                                     |
 
