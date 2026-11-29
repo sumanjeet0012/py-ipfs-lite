@@ -44,4 +44,4 @@ __all__ = [
     "default_bootstrap_peers",
     "new_in_memory_datastore",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

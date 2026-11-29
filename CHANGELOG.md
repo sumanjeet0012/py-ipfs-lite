@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## \[Unreleased\]
 
+## \[0.2.1\] - 2026-11-29
+
+### Changed
+
+- **Dependencies**: Updated minimum `libp2p` requirement to `>=0.8.3` (from PyPI) and upgraded locked dependencies.
+- **Docker & Releases**: Added multi-arch (`linux/amd64`, `linux/arm64`) GHCR Docker publishing and automated GitHub Release creation on `v*` tags.
+
 ## \[0.2.0\] - 2026-11-29
 
 ### Added
