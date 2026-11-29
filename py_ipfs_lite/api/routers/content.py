@@ -1,15 +1,18 @@
 """Content (add / cat / ls) routes for the py-ipfs-lite HTTP API."""
 
+import tempfile
 from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from typing import Any
 
 import trio
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
 
-from py_ipfs_lite.api.routers._shared import local_block
 from py_ipfs_lite.exceptions import BlockNotFoundError, InvalidCidError
 from py_ipfs_lite.peer import Peer
+from py_ipfs_lite.services import block_service
 
 router = APIRouter()
 
@@ -53,30 +56,35 @@ async def cat_file(
 
     from py_ipfs_lite.services import files_service
 
-    stream = files_service.get_file_stream(peer, arg)
+    # Check the entire file before committing the HTTP status. The temporary
+    # file keeps the memory cost bounded even when UnixFS has many blocks.
+    output = trio.wrap_file(tempfile.TemporaryFile())
     try:
-        first_chunk = await stream.__anext__()
-    except StopAsyncIteration:
-        first_chunk = b""
-    except BlockNotFoundError:
-        raise HTTPException(status_code=404, detail=f"Block not found: {arg}")
-    except (InvalidCidError, ValueError):
-        raise HTTPException(status_code=400, detail=f"Invalid CID: {arg}")
-    except trio.TooSlowError:
-        # Network fetch for a block that exists nowhere expired.
-        # Report as not-found instead of an internal server error.
-        raise HTTPException(status_code=404, detail=f"Block not found: {arg}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        async with aclosing(files_service.get_file_stream(peer, arg)) as stream:
+            try:
+                async for chunk in stream:
+                    await output.write(chunk)
+            except trio.TooSlowError as exc:
+                raise BlockNotFoundError(f"Block not found: {arg}") from exc
+            except ValueError as exc:
+                raise InvalidCidError(f"Invalid CID: {arg}") from exc
+        size = await output.tell()
+        await output.seek(0)
+    except BaseException:
+        with trio.CancelScope(shield=True):
+            await output.aclose()
+        raise
 
-    async def _stream_with_first() -> AsyncGenerator[bytes, None]:
-        if first_chunk:
-            yield first_chunk
-        async for chunk in stream:
-            yield chunk
+    async def chunks() -> AsyncGenerator[bytes, None]:
+        async with output:
+            while data := await output.read(1024 * 1024):
+                yield data
 
     return StreamingResponse(
-        _stream_with_first(), media_type="application/octet-stream"
+        chunks(),
+        media_type="application/octet-stream",
+        headers={"Content-Length": str(size)},
+        background=BackgroundTask(output.aclose),
     )
 
 
@@ -89,7 +97,7 @@ async def ls_unixfs(
     """List the entries of a unixfs directory (dag-pb)."""
     from libp2p.bitswap.dag_pb import decode_dag_pb
 
-    data = await local_block(request.app.state.peer, arg)
+    data = await block_service.get_block(request.app.state.peer, arg, timeout=90.0)
     try:
         links, unixfs = decode_dag_pb(data)
     except Exception as e:
@@ -99,7 +107,7 @@ async def ls_unixfs(
         raise HTTPException(status_code=400, detail="Node is not a unixfs directory")
 
     entries = []
-    for link in links:
+    for link in sorted(links, key=lambda link: link.name):
         cid_str = None
         try:
             from libp2p.bitswap.cid import parse_cid as _pc
@@ -114,7 +122,6 @@ async def ls_unixfs(
                 "Size": link.size,
             }
         )
-    entries.sort(key=lambda e: e["Name"])
     return JSONResponse(
         content={
             "Objects": [

@@ -8,6 +8,8 @@ from typing import (
 
 import trio
 
+from py_ipfs_lite.peer.state import _PeerState
+
 try:
     from libp2p.pubsub.gossipsub import GossipSub
     from libp2p.pubsub.pubsub import Pubsub
@@ -25,7 +27,7 @@ except ImportError:
 logger = logging.getLogger("py_ipfs_lite.peer")
 
 
-class MaintenanceMixin:
+class MaintenanceMixin(_PeerState):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
 
     async def _keep_alive_loop(self) -> None:
@@ -58,7 +60,9 @@ class MaintenanceMixin:
 
         # Use the Peer's main nursery so pings are fire-and-forget.
         # This prevents slow pings from delaying the sweep cycle.
-        nursery = getattr(self, "_nursery", None)
+        nursery = self._nursery
+        if nursery is None:
+            return
 
         while True:
             await trio.sleep(15.0)  # Sweep every 15 seconds
@@ -93,7 +97,7 @@ class MaintenanceMixin:
                     for dp in dead_peers:
                         self._last_ping_time.pop(dp, None)
 
-                async def _ping_with_semaphore(peer_id):
+                async def _ping_with_semaphore(peer_id: Any) -> None:
                     try:
                         async with keepalive_semaphore:
                             await self._ping_peer(peer_id)

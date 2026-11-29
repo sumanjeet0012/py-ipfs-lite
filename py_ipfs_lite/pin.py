@@ -1,8 +1,12 @@
 import json
-import logging
+import os
+import tempfile
+from contextlib import suppress
 from pathlib import Path
 
-logger = logging.getLogger("py_ipfs_lite.pin")
+from libp2p.bitswap.cid import parse_cid
+
+from py_ipfs_lite.exceptions import PinError, PinNotFoundError
 
 
 class PinStore:
@@ -15,48 +19,52 @@ class PinStore:
         if not self.path:
             return
         pin_file = Path(self.path)
-        if pin_file.exists():
-            try:
-                with open(pin_file) as f:
-                    data = json.load(f)
-                    # Migrate old bool format to new string format if needed
-                    raw_pins = data.get("pins", {})
-                    self._pins = {}
-                    for k, v in raw_pins.items():
-                        if isinstance(v, bool):
-                            self._pins[k] = "recursive" if v else "direct"
-                        else:
-                            self._pins[k] = v
-            except Exception as e:
-                logger.error(f"Failed to load pins from {self.path}: {e}")
+        try:
+            with pin_file.open(encoding="utf-8") as f:
+                raw_pins = json.load(f)["pins"]
+            if not isinstance(raw_pins, dict):
+                raise ValueError("Expected a mapping of CIDs to pin types")
+            for cid, pin_type in raw_pins.items():
+                if isinstance(pin_type, bool):
+                    pin_type = "recursive" if pin_type else "direct"
+                if pin_type not in ("direct", "recursive"):
+                    raise ValueError(f"Invalid pin type for {cid}")
+                self._pins[cid] = pin_type
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise PinError(f"Failed to load pins from {pin_file}: {exc}") from exc
 
-    def _save(self) -> None:
+    def _save(self, pins: dict[str, str]) -> None:
         if not self.path:
             return
-        import os
 
         pin_file = Path(self.path)
-        pin_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp_file = pin_file.with_suffix(".tmp")
+        tmp_file = None
         try:
-            with open(tmp_file, "w") as f:
-                json.dump({"pins": self._pins}, f, indent=2)
+            pin_file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=pin_file.parent,
+                prefix=f".{pin_file.name}.",
+                delete=False,
+            ) as f:
+                tmp_file = Path(f.name)
+                json.dump({"pins": pins}, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp_file, pin_file)
-        except Exception as e:
-            logger.error(f"Failed to save pins to {self.path}: {e}")
-            if tmp_file.exists():
-                try:
-                    tmp_file.unlink()
-                except Exception:
-                    pass
+        except OSError as exc:
+            raise PinError(f"Failed to save pins to {pin_file}: {exc}") from exc
+        finally:
+            if tmp_file is not None:
+                with suppress(OSError):
+                    tmp_file.unlink(missing_ok=True)
 
     def add_pin(self, cid_str: str, pin_type: str = "recursive") -> None:
         if not isinstance(cid_str, str):
             raise TypeError(f"cid_str must be a string, got {type(cid_str).__name__}")
-
-        from libp2p.bitswap.cid import parse_cid
 
         parse_cid(cid_str)
 
@@ -68,23 +76,23 @@ class PinStore:
             if existing == pin_type:
                 return
             if existing == "recursive" and pin_type == "direct":
-                from py_ipfs_lite.exceptions import PinError
-
                 raise PinError(f"'{cid_str}' already pinned recursively")
 
-        self._pins[cid_str] = pin_type
-        self._save()
+        pins = self._pins.copy() if self.path else self._pins
+        pins[cid_str] = pin_type
+        self._save(pins)
+        self._pins = pins
 
     def remove_pin(self, cid_str: str) -> None:
         if not isinstance(cid_str, str):
             raise TypeError(f"cid_str must be a string, got {type(cid_str).__name__}")
 
         if cid_str not in self._pins:
-            from py_ipfs_lite.exceptions import PinNotFoundError
-
             raise PinNotFoundError(f"not pinned or pinned indirectly: {cid_str}")
-        del self._pins[cid_str]
-        self._save()
+        pins = self._pins.copy() if self.path else self._pins
+        del pins[cid_str]
+        self._save(pins)
+        self._pins = pins
 
     def is_pinned(self, cid_str: str) -> bool:
         if not isinstance(cid_str, str):

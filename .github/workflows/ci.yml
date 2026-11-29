@@ -32,13 +32,26 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Install GMP headers (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install gmp
+          gmp_prefix="$(brew --prefix gmp)"
+          echo "CPATH=$gmp_prefix/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$gmp_prefix/lib" >> "$GITHUB_ENV"
+
+      - name: Install GMP headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+
       - name: Install dependencies
-        run: uv pip install --system -e ".[dev,test]"
+        run: uv sync --locked --python ${{ matrix.python-version }} --extra dev --extra test
 
       - name: Lint and Typecheck (pre-commit, ruff, mypy)
         run: |
-          pre-commit run --all-files --show-diff-on-failure
+          uv run --no-sync pre-commit run --all-files --show-diff-on-failure
 
       - name: Run Tests (pytest)
         run: |
-          python -m pytest -v -n 10 tests
+          uv run --no-sync python -m pytest -n auto tests

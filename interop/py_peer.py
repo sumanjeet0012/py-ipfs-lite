@@ -28,8 +28,12 @@ def _config(**kw) -> "Config":
 
     kw.setdefault("reprovide_interval_seconds", -1)
     kw.setdefault("offline", True)
-    kw.setdefault("blockstore_path", os.path.join(tempfile.gettempdir(), f"pyipfslite_{os.getpid()}"))
+    kw.setdefault(
+        "blockstore_path",
+        os.path.join(tempfile.gettempdir(), f"pyipfslite_{os.getpid()}"),
+    )
     return Config(**kw)
+
 
 logging.basicConfig(
     level=logging.DEBUG,
@@ -56,7 +60,9 @@ def parse_args():
         "--listen", default="/ip4/127.0.0.1/tcp/0", help="Listen multiaddr"
     )
     add_p.add_argument("--file", required=True, help="File to add")
-    add_p.add_argument("--offline", action="store_true", help="Disable DHT (offline mode)")
+    add_p.add_argument(
+        "--offline", action="store_true", help="Disable DHT (offline mode)"
+    )
 
     # --- get file ---
     get_p = sub.add_parser("get", help="Fetch a CID from a peer")
@@ -67,7 +73,9 @@ def parse_args():
     get_p.add_argument("--bootstrap", required=False, help="Bootstrap peer multiaddr")
     get_p.add_argument("--cid", required=True, help="CID to fetch")
     get_p.add_argument("--out", required=False, help="Output file path")
-    get_p.add_argument("--offline", action="store_true", help="Disable DHT (offline mode)")
+    get_p.add_argument(
+        "--offline", action="store_true", help="Disable DHT (offline mode)"
+    )
 
     # --- add node ---
     add_node_p = sub.add_parser("add-node", help="Add a generic JSON node")
@@ -75,7 +83,9 @@ def parse_args():
         "--listen", default="/ip4/127.0.0.1/tcp/0", help="Listen multiaddr"
     )
     add_node_p.add_argument("--data", required=True, help="JSON string data")
-    add_node_p.add_argument("--offline", action="store_true", help="Disable DHT (offline mode)")
+    add_node_p.add_argument(
+        "--offline", action="store_true", help="Disable DHT (offline mode)"
+    )
 
     # --- get node ---
     get_node_p = sub.add_parser("get-node", help="Fetch a generic JSON node")

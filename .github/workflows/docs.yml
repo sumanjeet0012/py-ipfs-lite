@@ -28,7 +28,9 @@ jobs:
         uses: astral-sh/setup-uv@v3
         with:
           enable-cache: true
+      - name: Install GMP headers
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev
       - name: Install dependencies
-        run: uv pip install --system -e ".[docs]"
+        run: uv sync --locked --python 3.12 --extra docs
       - name: Deploy MkDocs
-        run: mkdocs gh-deploy --force
+        run: uv run --no-sync mkdocs gh-deploy --strict --force

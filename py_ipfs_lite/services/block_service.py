@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import trio
+
 from py_ipfs_lite.exceptions import BlockNotFoundError, InvalidCidError
 from py_ipfs_lite.peer import Peer, cid_to_bytes, parse_cid
 
@@ -27,33 +29,21 @@ async def stat_block(peer: Peer, cid_str: str) -> BlockStat:
 
 
 async def remove_block(peer: Peer, cid_str: str) -> None:
-    await peer.remove_node(cid_str)
-
-
-async def get_block(peer: Peer, cid_str: str) -> bytes:
-    from py_ipfs_lite.exceptions import PeerNotStartedError
-
-    if not peer.blockstore:
-        raise PeerNotStartedError("Blockstore is not initialized")
     try:
-        cid = parse_cid(cid_str)
-    except ValueError as e:
-        raise InvalidCidError(str(e)) from e
+        await peer.remove_node(cid_str)
+    except ValueError as exc:
+        raise InvalidCidError(str(exc)) from exc
 
-    data = await peer.blockstore.get(cid_to_bytes(cid))
-    if data is None:
-        raise BlockNotFoundError(cid_str)
-    return data
+
+async def get_block(peer: Peer, cid_str: str, timeout: float | None = None) -> bytes:
+    """Read a local block or fetch and cache it through Bitswap."""
+    try:
+        return await peer.fetch_block(cid_str, timeout=timeout)
+    except trio.TooSlowError as exc:
+        raise BlockNotFoundError(f"Block not found: {cid_str}") from exc
+    except ValueError as exc:
+        raise InvalidCidError(f"Invalid CID: {cid_str}") from exc
 
 
 async def put_block(peer: Peer, data: bytes) -> str:
-    from libp2p.bitswap.cid import compute_cid_v1, format_cid_for_display
-
-    from py_ipfs_lite.exceptions import PeerNotStartedError
-
-    if not peer.blockstore:
-        raise PeerNotStartedError("Blockstore is not initialized")
-
-    cid = compute_cid_v1(data, codec="raw")
-    await peer.blockstore.put(cid, data)
-    return format_cid_for_display(cid)
+    return str(await peer.add_node(data, codec="raw"))

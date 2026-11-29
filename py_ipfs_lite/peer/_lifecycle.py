@@ -2,20 +2,19 @@
 
 import logging
 import os
-from typing import (
-    TYPE_CHECKING,
-    Any,
-)
+from typing import Any, TypeVar
 
 import trio
 from libp2p.discovery.bootstrap.bootstrap import BootstrapDiscovery
 from multiaddr import Multiaddr
 
+from py_ipfs_lite.peer._content import ContentMixin
+from py_ipfs_lite.peer._hostfactory import HostFactoryMixin
+from py_ipfs_lite.peer._maintenance import MaintenanceMixin
+from py_ipfs_lite.peer._naming import NamingMixin
+from py_ipfs_lite.peer._pubsub import PubsubMixin
 from py_ipfs_lite.peer.setup import attach_libp2p_metrics
 from py_ipfs_lite.peer.state import PeerState
-
-if TYPE_CHECKING:
-    from py_ipfs_lite.peer.core import Peer
 
 try:
     from libp2p.pubsub.gossipsub import GossipSub
@@ -32,23 +31,13 @@ except ImportError:
     _HAS_PUBSUB = False
 
 logger = logging.getLogger("py_ipfs_lite.peer")
+_PeerT = TypeVar("_PeerT", bound="LifecycleMixin")
 
 
-class LifecycleMixin:
+class LifecycleMixin(
+    ContentMixin, NamingMixin, PubsubMixin, MaintenanceMixin, HostFactoryMixin
+):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
-
-    async def new(
-        cls, datastore: Any, blockstore: Any, host: Any, routing: Any, config: Any
-    ) -> Any:
-        peer = cls(
-            config=config,
-            datastore=datastore,
-            blockstore=blockstore,
-            host=host,
-            routing=routing,
-        )
-        await peer.start()
-        return peer
 
     @property
     def _started(self) -> bool:
@@ -62,6 +51,7 @@ class LifecycleMixin:
         try:
             if self.host is None:
                 self.host = await self._create_host()
+            assert self.host is not None
             if (
                 self.libp2p_metrics is None
                 and getattr(self.config, "enable_libp2p_metrics", True)
@@ -80,7 +70,7 @@ class LifecycleMixin:
                 self.dag_service = self._create_dag_service()
 
             # Initialize and update connection managers BEFORE starting host
-            raw_swarm = self.host._host.get_network()  # type: ignore[union-attr]
+            raw_swarm = self.host.get_network()
             if hasattr(raw_swarm, "connection_config") and raw_swarm.connection_config:
                 # min_connections: the floor the auto-connector maintains.
                 # Now matching low_water=50 so we aggressively seek 50+ peers.
@@ -131,11 +121,10 @@ class LifecycleMixin:
             maddrs = [
                 Multiaddr(a) if isinstance(a, str) else a for a in self._listen_addrs
             ]
-            await self._exit_stack.enter_async_context(self.host.run(maddrs))  # type: ignore[union-attr]
+            await self._exit_stack.enter_async_context(self.host.run(maddrs))
 
-            self._nursery = await self._exit_stack.enter_async_context(
-                trio.open_nursery()
-            )
+            nursery = await self._exit_stack.enter_async_context(trio.open_nursery())
+            self._nursery = nursery
             if hasattr(self._exchange, "set_nursery"):
                 self._exchange.set_nursery(self._nursery)
 
@@ -190,7 +179,7 @@ class LifecycleMixin:
                 await self._init_pubsub()
 
             self._state = PeerState.RUNNING
-        except Exception:
+        except BaseException:
             await self.close()
             raise
 
@@ -220,9 +209,10 @@ class LifecycleMixin:
             if routing_table is None:
                 return
 
-            raw_host = getattr(self.host, "_host", self.host)
-            peerstore = raw_host.get_peerstore()
-            my_id = raw_host.get_id()
+            if self.host is None:
+                return
+            peerstore = self.host.get_peerstore()
+            my_id = self.host.id()
 
             max_peers = int(os.environ.get("IPFS_LITE_RT_WARMUP_PEERS", "256"))
             all_ids: list[Any] = []
@@ -275,7 +265,7 @@ class LifecycleMixin:
                 "Routing table warm-up failed (non-fatal): %s", e
             )
 
-    async def __aenter__(self) -> "Peer":
+    async def __aenter__(self: _PeerT) -> _PeerT:
         if not self._started:
             await self.start()
         return self
@@ -327,8 +317,10 @@ class LifecycleMixin:
 
                 if self.connection_tracker is not None:
                     try:
-                        raw_host = getattr(self.host, "_host", self.host)
-                        raw_host.get_network().remove_notifee(self.connection_tracker)
+                        if self.host is not None:
+                            self.host.get_network().remove_notifee(
+                                self.connection_tracker
+                            )
                     except Exception as e:
                         logger.debug(f"Error unregistering connection tracker: {e}")
                     self.connection_tracker = None
@@ -345,7 +337,9 @@ class LifecycleMixin:
                 await self._exit_stack.aclose()
             except Exception as e:
                 logger.debug(f"Deferred nursery exception during close: {e}")
-            self._state = PeerState.STOPPED
+            finally:
+                self._nursery = None
+                self._state = PeerState.STOPPED
 
     async def bootstrap(self, peers: list[str] | list[Any]) -> None:
         """
@@ -380,7 +374,7 @@ class LifecycleMixin:
         discovery = BootstrapDiscovery(
             swarm=self.host.get_network(),  # type: ignore
             bootstrap_addrs=str_addrs,  # type: ignore[union-attr]
-            event_bus=self.host.get_event_bus(),
+            event_bus=self.host.get_event_bus(),  # type: ignore[union-attr]
         )
         # Track it so close() can cancel the reconnect system task. If a
         # previous discovery is still running, stop it first (repeated

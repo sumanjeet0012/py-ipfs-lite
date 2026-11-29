@@ -1,4 +1,6 @@
-.PHONY: help install-dev format lint typecheck test check docs clean
+.PHONY: help install-dev format fix lint typecheck test pr check docs clean
+
+PYTHON_FILES := $(shell git ls-files '*.py')
 
 help:
 	@echo "install-dev - install package and dev/test dependencies"
@@ -11,30 +13,29 @@ help:
 	@echo "clean       - remove generated/cache artifacts"
 
 install-dev:
-	python3 -m pip install uv
-	uv pip install -e ".[dev,test,docs]"
+	uv sync --locked --python 3.12 --all-extras
 
 format:
-	python3 -m ruff format .
+	uv run --no-sync ruff format $(PYTHON_FILES)
 
 fix:
-	python3 -m ruff check --fix .
+	uv run --no-sync ruff check --fix $(PYTHON_FILES)
 
 lint:
-	pre-commit run --all-files --show-diff-on-failure
+	uv run --no-sync pre-commit run --all-files --show-diff-on-failure
 
 typecheck:
-	pre-commit run mypy-local --all-files
+	uv run --no-sync pre-commit run mypy-local --all-files
 
 test:
-	python3 -m pytest -v -n 10 tests
+	uv run --no-sync pytest -n auto tests
 
 pr: clean fix lint typecheck test
 
 check: lint typecheck test
 
 docs:
-	mkdocs serve
+	uv run --no-sync mkdocs serve
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .tox build dist *.egg-info site

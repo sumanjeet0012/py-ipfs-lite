@@ -309,7 +309,7 @@ def tracemalloc_report(
             )
 
     total = sum(by_group.values())
-    groups = [
+    group_stats = [
         {
             "group": group,
             "size_bytes": size,
@@ -327,7 +327,7 @@ def tracemalloc_report(
         "current_bytes": current,
         "peak_bytes": peak,
         "total_traced_bytes": total,
-        "groups": groups,
+        "groups": group_stats,
         "files": files,
         "sites": sites,
     }
@@ -475,15 +475,16 @@ def subsystem_sizes(peer: Any) -> dict[str, Any]:
     raw_host = getattr(peer, "host", None)
     raw_host = getattr(raw_host, "_host", raw_host)
 
-    try:
-        roots.append(("peerstore", raw_host.get_peerstore()))
-    except Exception:
-        pass
-    try:
-        network = raw_host.get_network()
-        roots.append(("swarm", network))
-    except Exception:
-        pass
+    if raw_host is not None:
+        try:
+            roots.append(("peerstore", raw_host.get_peerstore()))
+        except Exception:
+            pass
+        try:
+            network = raw_host.get_network()
+            roots.append(("swarm", network))
+        except Exception:
+            pass
     try:
         roots.append(("bitswap", peer._exchange))
     except Exception:
@@ -612,6 +613,8 @@ def network_snapshot(peer: Any) -> dict[str, Any]:
     out: dict[str, Any] = {}
     raw_host = getattr(peer, "host", None)
     raw_host = getattr(raw_host, "_host", raw_host)
+    if raw_host is None:
+        return {"error": "Peer has no host"}
     try:
         network = raw_host.get_network()
     except Exception as exc:

@@ -34,6 +34,7 @@ from py_ipfs_lite.peer.ipld import (
     decode_node,
     encode_node,
 )
+from py_ipfs_lite.peer.state import _PeerState
 
 try:
     from libp2p.pubsub.gossipsub import GossipSub
@@ -60,7 +61,7 @@ MAX_CONCURRENT_PROVIDES = 4
 MAX_PENDING_PROVIDES = 512
 
 
-class ContentMixin:
+class ContentMixin(_PeerState):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
 
     def _provide_semaphore(self) -> trio.Semaphore:
@@ -108,8 +109,10 @@ class ContentMixin:
         """Run one DHT provide under the shared concurrency limit."""
         try:
             async with self._provide_semaphore():
-                with trio.fail_after(timeout):
-                    await self.routing.provide(cid_str)
+                routing = self.routing
+                if routing is not None:
+                    with trio.fail_after(timeout):
+                        await routing.provide(cid_str)
         except trio.TooSlowError:
             logger.warning(
                 f"Background DHT provide for {cid_str} timed out after "
@@ -138,12 +141,14 @@ class ContentMixin:
         (returns the CID string).
         """
         self._ensure_started()
-        chunk_size: int | None = None
-        if params is not None and params.chunker and params.chunker.startswith("size-"):
-            try:
-                chunk_size = int(params.chunker.split("-")[1])
-            except ValueError:
-                pass
+        chunk_size = None
+        if params is not None:
+            defaults = AddParams(chunker=params.chunker)
+            if params != defaults:
+                raise ValueError(
+                    "The DAG service only supports customizing the chunker"
+                )
+            chunk_size = int(params.chunker[5:])
 
         wrapped_callback = None
         if progress_callback is not None:
@@ -223,22 +228,6 @@ class ContentMixin:
                 info = info_from_p2p_addr(maddr)
                 await self.host.connect(info)  # type: ignore[union-attr]
 
-        # Extract total file size from root node's UnixFS metadata for progress tracking
-        total_file_size = 0
-        if progress_callback is not None:
-            try:
-                root_data = await self.blockstore.get(cid_to_bytes(cid))  # type: ignore[union-attr]
-                if root_data:
-                    root_codec = parse_cid_codec(cid_to_bytes(cid))
-                    if root_codec == "dag-pb":
-                        _, root_unixfs = decode_dag_pb(root_data)
-                        if root_unixfs and root_unixfs.filesize:
-                            total_file_size = root_unixfs.filesize
-            except Exception:
-                pass  # If we can't get size, progress will be None/Unknown
-
-        from libp2p.bitswap.dag import is_directory_node
-
         _get_file_self = self
 
         class _FetchAffinity:
@@ -284,7 +273,12 @@ class ContentMixin:
                     return data
                 return res
 
-        async def fetch_stream(current_cid: Any) -> AsyncGenerator[Any, None]:
+        total_file_size: int | None = None
+
+        async def fetch_stream(
+            current_cid: Any, *, is_root: bool = False
+        ) -> AsyncGenerator[bytes, None]:
+            nonlocal total_file_size
             data = await fetch_block_with_timeout(current_cid)
             if data is None:
                 raise BlockNotFoundError(
@@ -293,26 +287,23 @@ class ContentMixin:
 
             codec = parse_cid_codec(cid_to_bytes(current_cid))
             if codec == "raw":
+                if is_root:
+                    total_file_size = len(data)
                 yield data
-                if progress_callback is not None and total_file_size > 0:
-                    progress_callback(len(data), total_file_size)
                 return
 
             if codec == "dag-pb":
-                if is_directory_node(data):
-                    links, _ = decode_dag_pb(data)
+                links, unixfs = decode_dag_pb(data)
+                if unixfs and unixfs.type == "directory":
                     if links:
-                        async for chunk in fetch_stream(links[0].cid):
+                        async for chunk in fetch_stream(links[0].cid, is_root=is_root):
                             yield chunk
                     return
 
-                links, unixfs = decode_dag_pb(data)
-                if not links:
-                    if unixfs and unixfs.data:
-                        yield unixfs.data
-                        if progress_callback is not None and total_file_size > 0:
-                            progress_callback(len(unixfs.data), total_file_size)
-                    return
+                if is_root and unixfs is not None:
+                    total_file_size = unixfs.filesize
+                if unixfs and unixfs.data:
+                    yield unixfs.data
 
                 batch_size = 32 if self.config.bitswap_batch_fetch else 1
                 for i in range(0, len(links), batch_size):
@@ -342,22 +333,26 @@ class ContentMixin:
                         async for chunk in fetch_stream(link.cid):
                             yield chunk
 
+        async def stream_with_progress() -> AsyncGenerator[bytes, None]:
+            transferred = 0
+            async for chunk in fetch_stream(cid, is_root=True):
+                yield chunk
+                transferred += len(chunk)
+                if progress_callback is not None and total_file_size is not None:
+                    progress_callback(transferred, total_file_size)
+
         if output_path:
-            bytes_written = 0
             with open(output_path, "wb") as f:
-                async for chunk in fetch_stream(cid):
+                async for chunk in stream_with_progress():
                     f.write(chunk)
-                    bytes_written += len(chunk)
-                    if progress_callback is not None and total_file_size > 0:
-                        progress_callback(bytes_written, total_file_size)
             return None
 
         if stream:
-            return fetch_stream(cid)
+            return stream_with_progress()
 
         # Buffer and return a seekable reader (ufsio.ReadSeekCloser equivalent)
         chunks = []
-        async for chunk in fetch_stream(cid):
+        async for chunk in stream_with_progress():
             chunks.append(chunk)
         return SeekableReader(b"".join(chunks))
 
@@ -460,12 +455,14 @@ class ContentMixin:
         self._ensure_started()
         cid_str = _to_cid_str(cid)
         pin_type = "recursive" if recursive else "direct"
-        self.pin_store.add_pin(cid_str, pin_type)
+        async with self._gc_lock.read_lock():
+            self.pin_store.add_pin(cid_str, pin_type)
 
     async def remove_pin(self, cid: Any) -> None:
         """Unpin a CID. *cid* may be a string or IPLDNode."""
         self._ensure_started()
-        self.pin_store.remove_pin(_to_cid_str(cid))
+        async with self._gc_lock.read_lock():
+            self.pin_store.remove_pin(_to_cid_str(cid))
 
     async def list_pins(self, type_filter: str = "all") -> dict[str, str]:
         """List pins by type. type_filter can be 'direct', 'recursive', 'indirect', or 'all'."""
@@ -524,19 +521,15 @@ class ContentMixin:
             reachable_cids = set()
 
             for cid_str, pin_type in self.pin_store.get_pins().items():
-                try:
-                    c_bytes = cid_to_bytes(parse_cid(cid_str))
-                    is_rec = pin_type == "recursive"
-                    async for reachable_cid_bytes in walk_dag(
-                        c_bytes,
-                        self.blockstore.get,  # type: ignore[union-attr]
-                        recursive=is_rec,  # type: ignore[union-attr]
-                    ):
-                        reachable_cids.add(
-                            format_cid_for_display(parse_cid(reachable_cid_bytes))
-                        )
-                except Exception as e:
-                    logger.warning(f"Failed to traverse pinned CID {cid_str}: {e}")
+                c_bytes = cid_to_bytes(parse_cid(cid_str))
+                async for reachable_cid_bytes in walk_dag(
+                    c_bytes,
+                    self.blockstore.get,  # type: ignore[union-attr]
+                    recursive=pin_type == "recursive",
+                ):
+                    reachable_cids.add(
+                        format_cid_for_display(parse_cid(reachable_cid_bytes))
+                    )
 
             to_delete = all_cids - reachable_cids
             deleted_count = 0
@@ -578,9 +571,8 @@ class ContentMixin:
         self._ensure_started()
         t_val = timeout if timeout is not None else self.config.default_timeout
 
-        cid_bytes = (
-            cid_to_bytes(parse_cid(cid)) if isinstance(cid, str) else cid_to_bytes(cid)
-        )
+        parsed = parse_cid(cid.cid_bytes if isinstance(cid, IPLDNode) else cid)
+        cid_bytes = cid_to_bytes(parsed)
 
         data = await self.blockstore.get(cid_bytes)  # type: ignore[union-attr]
         if data is not None:
@@ -588,7 +580,7 @@ class ContentMixin:
 
         with trio.fail_after(t_val):
             data = await self._exchange.get_block(  # type: ignore[union-attr]
-                parse_cid(cid) if isinstance(cid, str) else cid,
+                parsed,
                 timeout=t_val,
             )
         if data is None:

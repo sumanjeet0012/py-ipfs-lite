@@ -8,10 +8,10 @@ samples=30
 for i in $(seq 1 $samples); do
     # Get Thread 1 stack trace
     stack=$(docker exec --privileged ipfs-node py-spy dump --pid 1 2>/dev/null | grep -A 30 "Thread 1 (active" | head -30)
-    
+
     # Extract first meaningful function from the stack
     top_func=$(echo "$stack" | grep "^    " | head -1 | sed 's/ (.*//;s/    //')
-    
+
     # Categorize
     case "$top_func" in
         *yamux*) cat="yamux" ;;
@@ -28,7 +28,7 @@ for i in $(seq 1 $samples); do
         *stream*|*muxer*) cat="muxer" ;;
         *) cat="other: $top_func" ;;
     esac
-    
+
     counts["$cat"]=$(( ${counts["$cat"]:-0} + 1 ))
     sleep 1
 done

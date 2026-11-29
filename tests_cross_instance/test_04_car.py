@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Test 04: CAR Import/Export"""
+
 import os
 import time
 
-from tests_cross_instance import DEV_URL, PROD_URL, DEV_ADDR, PROD_ADDR
-from tests_cross_instance.helpers import api, upload_multipart, connect_nodes, check_endpoint
+from tests_cross_instance import DEV_ADDR, DEV_URL, PROD_ADDR, PROD_URL
+from tests_cross_instance.helpers import (
+    api,
+    check_endpoint,
+    connect_nodes,
+    upload_multipart,
+)
 
 passed = 0
 failed = 0
@@ -57,7 +63,7 @@ def main():
         print("  All tests skipped — CAR endpoints not implemented.")
         print()
         print("=" * 70)
-        print(f"  RESULTS: 0 passed, 0 failed, 3 skipped")
+        print("  RESULTS: 0 passed, 0 failed, 3 skipped")
         print("=" * 70)
         return 0
 
@@ -72,7 +78,9 @@ def main():
 
     def test_add_content():
         nonlocal test_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "car_test.txt", test_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "car_test.txt", test_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         test_cid = data.get("Hash", data.get("hash", ""))
         assert test_cid, f"no hash: {data}"
@@ -98,17 +106,23 @@ def main():
         assert test_cid, "no CID"
 
         # Export on dev
-        status, car_data = api(DEV_URL, f"/api/v0/dag/export?arg={test_cid}", timeout=60)
+        status, car_data = api(
+            DEV_URL, f"/api/v0/dag/export?arg={test_cid}", timeout=60
+        )
         assert status == 200, f"export failed: {status}"
 
         # Import on prod
-        status, data = upload_multipart(PROD_URL, "/api/v0/dag/import", "test.car", car_data)
+        status, data = upload_multipart(
+            PROD_URL, "/api/v0/dag/import", "test.car", car_data
+        )
         assert status == 200, f"dag/import failed: {status} {data}"
 
         # Cat on prod
         status, data = api(PROD_URL, f"/api/v0/cat?arg={test_cid}", timeout=30)
         assert status == 200, f"cat after import failed: {status}"
-        assert isinstance(data, bytes) and data == test_content, f"data mismatch after import"
+        assert (
+            isinstance(data, bytes) and data == test_content
+        ), "data mismatch after import"
         return f"CAR import + cat OK, {len(data)} bytes"
 
     test("4.3 Import CAR (prod) → Cat", test_car_import)
@@ -116,7 +130,9 @@ def main():
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

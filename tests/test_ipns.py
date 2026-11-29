@@ -1,3 +1,4 @@
+import cbor2
 import pytest
 from libp2p.crypto.ed25519 import create_new_key_pair
 from libp2p.peer.id import ID
@@ -36,6 +37,8 @@ async def test_ipns_create_and_parse():
     entry.ParseFromString(record_bytes)
     assert entry.value.decode() == val
     assert entry.sequence == seq
+    assert cbor2.loads(entry.data)["TTL"] == entry.ttl == 300_000_000_000
+    assert entry.data == cbor2.dumps(cbor2.loads(entry.data), canonical=True)
 
 
 @pytest.mark.trio

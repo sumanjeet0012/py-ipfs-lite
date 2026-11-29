@@ -4,6 +4,7 @@ import collections
 from types import SimpleNamespace
 
 import pytest
+import trio
 
 from py_ipfs_lite.peer._pubsub import PubsubMixin
 from py_ipfs_lite.peer.state import PeerState
@@ -41,6 +42,24 @@ class _Peer(PubsubMixin):
 
     def _save_auto_pubsub_topics(self) -> None:
         pass
+
+
+@pytest.mark.trio
+async def test_startup_subscription_receives_messages():
+    send, receive = trio.open_memory_channel(1)
+    send.send_nowait(SimpleNamespace(from_id="peer", data=b"hello"))
+    await send.aclose()
+
+    peer = _Peer()
+    peer._state = PeerState.STARTING
+    subscription = SimpleNamespace(get=receive.receive)
+    peer._pubsub_subscriptions["startup-topic"] = subscription
+    async with receive:
+        await peer._pubsub_receive_loop("startup-topic", subscription)
+
+    assert [
+        message["data"] for message in peer.get_pubsub_messages("startup-topic")
+    ] == ["aGVsbG8="]
 
 
 @pytest.mark.trio

@@ -309,7 +309,7 @@ def main() -> None:
                 if port <= 0:
                     port = find_free_port()
                 # Build listen addresses based on configured transports
-                enabled = set(t.strip() for t in config.transports.split(","))
+                enabled = {t.strip() for t in config.transports.split(",")}
                 listen_addrs = []
                 if "tcp" in enabled:
                     listen_addrs.append(Multiaddr(f"/ip4/0.0.0.0/tcp/{port}"))
@@ -353,7 +353,7 @@ def main() -> None:
                                     host_key=key_pair,
                                     listen_addrs=listen_addrs,
                                 )
-                            await hypercorn.trio.serve(app, hyperconfig)
+                            await hypercorn.trio.serve(app, hyperconfig)  # type: ignore[arg-type]
                             break  # clean exit
                         except Exception as exc:
                             # trio.BusyResourceError can surface when an HTTP/1.1

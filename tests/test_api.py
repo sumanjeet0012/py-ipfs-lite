@@ -2,7 +2,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from py_ipfs_lite.api import app
-from py_ipfs_lite.config import Config
+from py_ipfs_lite.api.main import create_app
+from py_ipfs_lite.config import AddParams, Config
 from py_ipfs_lite.peer import Peer
 
 
@@ -83,6 +84,88 @@ async def test_api_block_stat_missing(client):
         "/api/v0/block/stat?arg=bafkreicwbc3r3ivsekh26gvj7t67zjucmbyelvsqwouyjnghkkmr7f5ynu"
     )
     assert res.status_code == 404
+
+
+@pytest.mark.trio
+async def test_api_block_get_fetches_and_caches_a_connected_peers_block():
+    from libp2p.peer.peerinfo import info_from_p2p_addr
+
+    config = Config(offline=True, blockstore_type="memory", default_timeout=5)
+    async with (
+        Peer(config, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as source,
+        Peer(config, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as target,
+    ):
+        cid = str(await source.add_node(b"remote block", codec="raw"))
+        await target.host.connect(info_from_p2p_addr(source.host.addrs()[0]))
+        application = create_app()
+        application.state.peer = target
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            params = {"arg": cid}
+            before = await client.get("/api/v0/block/stat", params=params)
+            response = await client.get("/api/v0/block/get", params=params)
+            after = await client.get("/api/v0/block/stat", params=params)
+
+        assert before.status_code == 404
+        assert response.status_code == 200
+        assert response.content == b"remote block"
+        assert after.status_code == 200
+
+
+@pytest.mark.trio
+async def test_api_factory_installs_error_handlers():
+    application = create_app()
+    application.state.peer = Peer(Config(offline=True, blockstore_type="memory"))
+    transport = ASGITransport(app=application)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/v0/dag/put", json={"value": 1})
+    assert response.status_code == 503
+    assert "Peer not started" in response.json()["detail"]
+
+
+@pytest.mark.trio
+async def test_api_dag_put_multipart_encodings(client):
+    import cbor2
+
+    value = {"value": "example"}
+    for encoding, data in (
+        ("json", b'{"value":"example"}'),
+        ("cbor", cbor2.dumps(value)),
+    ):
+        result = await client.post(
+            "/api/v0/dag/put",
+            params={"store-codec": "dag-cbor", "input-enc": encoding},
+            files={"file": ("node", data)},
+        )
+        assert result.status_code == 200, result.text
+        cid = result.json()["Cid"]["/"]
+        retrieved = await client.get("/api/v0/dag/get", params={"arg": cid})
+        assert retrieved.json() == value
+
+    invalid = await client.post(
+        "/api/v0/dag/put", params={"input-enc": "cbor"}, content=b""
+    )
+    assert invalid.status_code == 400
+
+
+@pytest.mark.trio
+@pytest.mark.parametrize("chunker", ["size-262144", "size-4"])
+async def test_api_cat_enforces_download_limit(client, chunker):
+    peer = app.state.peer
+    peer.config.max_download_size = 8
+    cid = await peer.add_file(b"ninebytes", params=AddParams(chunker=chunker))
+    response = await client.get("/api/v0/cat", params={"arg": str(cid)})
+    assert response.status_code == 413
+
+
+@pytest.mark.trio
+@pytest.mark.parametrize("route", ["add", "block/put", "dag/put", "dag/import"])
+async def test_api_upload_limits(client, route):
+    app.state.peer.config.max_upload_size = 4
+    response = await client.post(
+        f"/api/v0/{route}", files={"file": ("upload", b"oversized")}
+    )
+    assert response.status_code == 413
 
 
 @pytest.mark.trio

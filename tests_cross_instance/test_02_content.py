@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Test 02: Content (Add/Get Round-Trip)"""
+
 import os
 import time
 
-from tests_cross_instance import DEV_URL, PROD_URL, DEV_ADDR, PROD_ADDR
-from tests_cross_instance.helpers import api, upload_multipart, connect_nodes
+from tests_cross_instance import DEV_ADDR, DEV_URL, PROD_ADDR, PROD_URL
+from tests_cross_instance.helpers import api, connect_nodes, upload_multipart
 
 passed = 0
 failed = 0
@@ -60,7 +61,9 @@ def main():
 
     def test_add_text():
         global text_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "test.txt", text_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "test.txt", text_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         text_cid = data.get("Hash", data.get("hash", ""))
         assert text_cid, f"no hash in response: {data}"
@@ -72,7 +75,7 @@ def main():
         assert text_cid, "no CID"
         status, data = api(DEV_URL, f"/api/v0/cat?arg={text_cid}", timeout=30)
         assert status == 200, f"cat local failed: {status}"
-        assert isinstance(data, bytes) and data == text_content, f"data mismatch"
+        assert isinstance(data, bytes) and data == text_content, "data mismatch"
         return f"{len(data)} bytes, content matches"
 
     test("2.2 Cat text file (local on dev)", test_cat_text_local)
@@ -84,15 +87,20 @@ def main():
         time.sleep(3)
         status, data = api(PROD_URL, f"/api/v0/cat?arg={text_cid}", timeout=120)
         if status == 200 and isinstance(data, bytes):
-            assert data == text_content, f"data mismatch"
+            assert data == text_content, "data mismatch"
             return f"{len(data)} bytes, content matches"
         return f"KNOWN ISSUE: DHT providers not propagating (status={status})"
 
-    test("2.3 Cat text file (cross-instance: prod fetches from dev)", test_cat_text_cross_instance)
+    test(
+        "2.3 Cat text file (cross-instance: prod fetches from dev)",
+        test_cat_text_cross_instance,
+    )
 
     def test_add_binary():
         global binary_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "random.bin", binary_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "random.bin", binary_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         binary_cid = data.get("Hash", data.get("hash", ""))
         assert binary_cid, f"no hash in response: {data}"
@@ -104,7 +112,7 @@ def main():
         assert binary_cid, "no CID"
         status, data = api(DEV_URL, f"/api/v0/cat?arg={binary_cid}", timeout=30)
         assert status == 200, f"cat local failed: {status}"
-        assert isinstance(data, bytes) and data == binary_content, f"data mismatch"
+        assert isinstance(data, bytes) and data == binary_content, "data mismatch"
         return f"{len(data)} bytes, content matches"
 
     test("2.5 Cat 256KB binary (local on dev)", test_cat_binary_local)
@@ -116,11 +124,14 @@ def main():
         time.sleep(3)
         status, data = api(PROD_URL, f"/api/v0/cat?arg={binary_cid}", timeout=120)
         if status == 200 and isinstance(data, bytes):
-            assert data == binary_content, f"data mismatch"
+            assert data == binary_content, "data mismatch"
             return f"{len(data)} bytes, content matches"
         return f"KNOWN ISSUE: DHT providers not propagating (status={status})"
 
-    test("2.6 Cat 256KB binary (cross-instance: prod fetches from dev)", test_cat_binary_cross_instance)
+    test(
+        "2.6 Cat 256KB binary (cross-instance: prod fetches from dev)",
+        test_cat_binary_cross_instance,
+    )
 
     def test_add_on_prod_get_on_dev():
         """Reverse direction: add on prod, get on dev."""
@@ -133,14 +144,14 @@ def main():
         # Local cat on prod
         status, data = api(PROD_URL, f"/api/v0/cat?arg={cid}", timeout=30)
         assert status == 200, f"cat local on prod failed: {status}"
-        assert data == content, f"local content mismatch"
+        assert data == content, "local content mismatch"
 
         # Cross-instance
         connect_nodes(DEV_URL, PROD_ADDR)
         time.sleep(3)
         status2, data2 = api(DEV_URL, f"/api/v0/cat?arg={cid}", timeout=120)
         if status2 == 200 and isinstance(data2, bytes):
-            assert data2 == content, f"data mismatch"
+            assert data2 == content, "data mismatch"
             return f"cross-instance round-trip OK, {len(content)} bytes"
         return f"local OK. KNOWN ISSUE: cross-instance DHT (status={status2})"
 
@@ -156,7 +167,7 @@ def main():
 
         status, data = api(DEV_URL, f"/api/v0/cat?arg={cid}", timeout=60)
         assert status == 200, f"cat failed: {status}"
-        assert isinstance(data, bytes) and len(data) == 1024 * 1024, f"size mismatch"
+        assert isinstance(data, bytes) and len(data) == 1024 * 1024, "size mismatch"
         return f"{len(data)} bytes, content matches"
 
     test("2.8 Large file (1MB add + local cat)", test_large_file_1mb)
@@ -164,7 +175,9 @@ def main():
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

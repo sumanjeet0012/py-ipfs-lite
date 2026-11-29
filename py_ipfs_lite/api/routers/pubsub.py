@@ -6,6 +6,7 @@ import trio
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from py_ipfs_lite.api.routers._shared import read_upload
 from py_ipfs_lite.peer import Peer
 
 router = APIRouter()
@@ -56,27 +57,11 @@ async def pubsub_pub(
     arg: str = Query(..., description="The topic to publish to"),
 ) -> Any:
     """Publish a message to a pubsub topic."""
-    from fastapi import UploadFile
-
     peer: Peer = request.app.state.peer
     if getattr(peer, "pubsub", None) is None:
         raise HTTPException(status_code=400, detail="pubsub not enabled")
 
-    content_type = request.headers.get("content-type", "")
-    if "multipart/form-data" in content_type:
-        form = await request.form()
-        file_field = form.get("file") or form.get("data")
-        if not file_field and form.keys():
-            file_field = form[list(form.keys())[0]]
-        if isinstance(file_field, UploadFile):
-            body = await file_field.read()
-        elif file_field is not None:
-            body = str(file_field).encode("utf-8")
-        else:
-            body = b""
-    else:
-        body = await request.body()
-
+    body = await read_upload(request, peer.config.max_upload_size, "file", "data")
     if not body:
         raise HTTPException(status_code=400, detail="Empty message body")
     await peer.publish_pubsub(arg, body)

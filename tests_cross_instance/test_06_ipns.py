@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Test 06: IPNS Publish/Resolve"""
+
 import os
 import time
 
-from tests_cross_instance import DEV_URL, PROD_URL, DEV_ID, DEV_ADDR, PROD_ADDR
-from tests_cross_instance.helpers import api, upload_multipart, connect_nodes, check_endpoint
+from tests_cross_instance import DEV_ADDR, DEV_ID, DEV_URL, PROD_ADDR, PROD_URL
+from tests_cross_instance.helpers import (
+    api,
+    check_endpoint,
+    connect_nodes,
+    upload_multipart,
+)
 
 passed = 0
 failed = 0
@@ -57,7 +63,7 @@ def main():
         print("  All tests skipped — IPNS endpoints not implemented.")
         print()
         print("=" * 70)
-        print(f"  RESULTS: 0 passed, 0 failed, 2 skipped")
+        print("  RESULTS: 0 passed, 0 failed, 2 skipped")
         print("=" * 70)
         return 0
 
@@ -72,7 +78,9 @@ def main():
 
     def test_add_content():
         nonlocal test_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "ipns_test.txt", test_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "ipns_test.txt", test_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         test_cid = data.get("Hash", data.get("hash", ""))
         assert test_cid, f"no hash: {data}"
@@ -84,7 +92,9 @@ def main():
         if not has_publish:
             return "skip"
         assert test_cid, "no CID"
-        status, data = api(DEV_URL, f"/api/v0/name/publish?arg=/ipfs/{test_cid}&lifetime=1h")
+        status, data = api(
+            DEV_URL, f"/api/v0/name/publish?arg=/ipfs/{test_cid}&lifetime=1h"
+        )
         assert status == 200, f"name/publish failed: {status} {data}"
         name = data.get("Name", data.get("name", ""))
         return f"published: {name}"
@@ -99,7 +109,9 @@ def main():
         status, data = api(PROD_URL, f"/api/v0/name/resolve?arg={DEV_ID}", timeout=120)
         assert status == 200, f"name/resolve failed: {status} {data}"
         resolved = data.get("Path", data.get("path", ""))
-        assert test_cid in resolved, f"resolved path {resolved} does not contain CID {test_cid}"
+        assert (
+            test_cid in resolved
+        ), f"resolved path {resolved} does not contain CID {test_cid}"
         return f"resolved to {resolved}"
 
     test("6.3 IPNS Resolve (prod resolves dev's name)", test_ipns_resolve)
@@ -107,7 +119,9 @@ def main():
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

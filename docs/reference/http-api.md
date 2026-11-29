@@ -107,7 +107,8 @@ ______________________________________________________________________
 
 ### `GET /api/v0/cat` · `POST /api/v0/cat`
 
-Streams the content of a file by CID.
+Streams the content of a file by CID. The daemon stages the file on disk
+before responding so downloads above `Config.max_download_size` return HTTP 413.
 
 **Query params:**
 

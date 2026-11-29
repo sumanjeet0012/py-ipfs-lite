@@ -53,7 +53,10 @@ async def pin_ls(
     from py_ipfs_lite.exceptions import PinNotFoundError
     from py_ipfs_lite.services import pin_service
 
-    pins = await pin_service.list_pins(peer, type_filter)
+    try:
+        pins = await pin_service.list_pins(peer, type_filter)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if arg:
         if arg in pins:

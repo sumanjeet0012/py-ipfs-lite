@@ -25,9 +25,10 @@ except ImportError:
 logger = logging.getLogger("py_ipfs_lite.peer")
 
 from py_ipfs_lite.peer.ipld import _to_cid_str
+from py_ipfs_lite.peer.state import _PeerState
 
 
-class NamingMixin:
+class NamingMixin(_PeerState):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
 
     async def resolve_name(self, peer_id_str: str, timeout: float | None = None) -> str:
@@ -149,4 +150,5 @@ class NamingMixin:
         self._ensure_started()
         from py_ipfs_lite.car import import_car as _import_car
 
-        return await _import_car(self, input_path, strict=strict)
+        async with self._gc_lock.read_lock():
+            return await _import_car(self, input_path, strict=strict)

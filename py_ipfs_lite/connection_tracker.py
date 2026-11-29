@@ -452,7 +452,6 @@ class ConnectionStatsTracker(INotifee):
 
         conn_id = id(conn)
         muxed_conn = getattr(conn, "muxed_conn", None)
-        muxed_id = id(muxed_conn) if muxed_conn is not None else None
 
         # Guard against Python id() recycling: if the stored meta belongs to
         # a DIFFERENT peer than the one disconnecting, the id() was reused by
@@ -476,6 +475,7 @@ class ConnectionStatsTracker(INotifee):
 
         popped_muxed = False
         if muxed_conn is not None:
+            muxed_id = id(muxed_conn)
             existing_muxed_meta = self._conn_meta.get(muxed_id)
             if (
                 existing_muxed_meta is not None
@@ -606,9 +606,7 @@ class ConnectionStatsTracker(INotifee):
         # Enforce cap on peer_stream_stats (evict peers with no open streams)
         if len(self.peer_stream_stats) > 1000:
             stale_peers = [
-                pid
-                for pid, s in self.peer_stream_stats.items()
-                if s.current_open == 0
+                pid for pid, s in self.peer_stream_stats.items() if s.current_open == 0
             ]
             for pid in stale_peers[:300]:
                 self.peer_stream_stats.pop(pid, None)
@@ -885,7 +883,9 @@ class ConnectionStatsTracker(INotifee):
 
         self._mark_finalized(key)
         IPFS_STREAMS_CLOSED_TOTAL.inc()
-        dur_str = f"{record.duration:.2f}s" if record.duration is not None else "unknown"
+        dur_str = (
+            f"{record.duration:.2f}s" if record.duration is not None else "unknown"
+        )
         logger.debug(
             f"stream closed peer={record.peer_id} proto={record.protocol} "
             f"dir={record.direction} duration={dur_str} "

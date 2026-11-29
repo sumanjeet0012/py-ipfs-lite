@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Test 08: Diagnostics (metrics, stats, repo, memory, version)"""
-import json
 
 from tests_cross_instance import DEV_URL, PROD_URL
 from tests_cross_instance.helpers import api
@@ -15,7 +14,7 @@ def test(name, fn):
     global passed, failed, skipped
     try:
         result = fn()
-        if result == "skip":
+        if isinstance(result, str) and result.startswith("skip"):
             skipped += 1
             results.append(("SKIP", name, ""))
             print(f"  SKIP  {name}")
@@ -79,7 +78,7 @@ def main():
     def test_repo_stat_size():
         s1, d1 = api(DEV_URL, "/api/v0/repo/stat")
         s2, d2 = api(PROD_URL, "/api/v0/repo/stat")
-        assert s1 == 200 and s2 == 200, f"repo/stat failed"
+        assert s1 == 200 and s2 == 200, "repo/stat failed"
         # Get repo size info
         keys1 = list(d1.keys()) if isinstance(d1, dict) else []
         keys2 = list(d2.keys()) if isinstance(d2, dict) else []
@@ -103,9 +102,9 @@ def main():
     def test_prometheus_metrics():
         s, d = api(DEV_URL, "/metrics", method="GET", headers={"Accept": "text/plain"})
         assert s == 200, f"metrics failed: {s}"
-        assert isinstance(d, bytes), f"expected bytes"
+        assert isinstance(d, bytes), "expected bytes"
         lines = d.decode(errors="replace").split("\n")
-        metric_lines = [l for l in lines if l and not l.startswith("#")]
+        metric_lines = [line for line in lines if line and not line.startswith("#")]
         return f"{len(metric_lines)} metrics"
 
     test("8.6 Prometheus metrics (dev)", test_prometheus_metrics)
@@ -188,7 +187,7 @@ def main():
     def test_swarm_peers_count():
         s1, d1 = api(DEV_URL, "/api/v0/swarm/peers")
         s2, d2 = api(PROD_URL, "/api/v0/swarm/peers")
-        assert s1 == 200 and s2 == 200, f"swarm/peers failed"
+        assert s1 == 200 and s2 == 200, "swarm/peers failed"
         n1 = len(d1.get("peers", d1.get("Peers", [])))
         n2 = len(d2.get("peers", d2.get("Peers", [])))
         return f"dev={n1} peers, prod={n2} peers"
@@ -198,7 +197,9 @@ def main():
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

@@ -1,28 +1,30 @@
-# [Architecture] py-ipfs-lite Metrics & Telemetry: Real-Time Node Visibility, Diagnostics, and Lifecycle Tracking
+# \[Architecture\] py-ipfs-lite Metrics & Telemetry: Real-Time Node Visibility, Diagnostics, and Lifecycle Tracking
 
-* **Category:** Observability & Developer Experience / Architecture
-* **Status:** Draft / Open for Feedback
-* **Target Audience:** Node Operators, Frontend/Dashboard Developers, Core Contributors, and SREs
+- **Category:** Observability & Developer Experience / Architecture
+- **Status:** Draft / Open for Feedback
+- **Target Audience:** Node Operators, Frontend/Dashboard Developers, Core Contributors, and SREs
 
----
+______________________________________________________________________
 
 ## 1. Executive Summary
 
 Operating a peer-to-peer node in production requires continuous, granular visibility into what the node is doing across its entire lifecycle:
-* *How many peers are connected, and what transports (TCP vs. QUIC-v1) are they using?*
-* *Are connections stable over time, or is the node experiencing rapid connection churn?*
-* *Are any async coroutines or multiplexed streams leaking in memory?*
-* *What is our Bitswap throughput and DHT query latency distribution?*
+
+- *How many peers are connected, and what transports (TCP vs. QUIC-v1) are they using?*
+- *Are connections stable over time, or is the node experiencing rapid connection churn?*
+- *Are any async coroutines or multiplexed streams leaking in memory?*
+- *What is our Bitswap throughput and DHT query latency distribution?*
 
 `py-ipfs-lite` features an end-to-end **observability and telemetry architecture** combining:
+
 1. **Prometheus Exposition:** Standard `/metrics` endpoint exposing 25+ real-time gauges, counters, and latency histograms.
-2. **HTTP Swarm & Diagnostic APIs:** Kubo-compatible `/api/v0/` endpoints for real-time peer, stream, and routing inspection.
-3. **Deep Runtime Introspection:** `/api/v0/debug/memory` object tracking, Trio task profiling, and glibc arena trim analysis.
-4. **Automated Stream Leak Watchdog:** Proactive background monitor detecting and tracking orphaned streams.
+1. **HTTP Swarm & Diagnostic APIs:** Kubo-compatible `/api/v0/` endpoints for real-time peer, stream, and routing inspection.
+1. **Deep Runtime Introspection:** `/api/v0/debug/memory` object tracking, Trio task profiling, and glibc arena trim analysis.
+1. **Automated Stream Leak Watchdog:** Proactive background monitor detecting and tracking orphaned streams.
 
 This document details the metrics architecture, explains what each metric represents, and outlines our roadmap for pre-built Grafana dashboards and web frontend integrations.
 
----
+______________________________________________________________________
 
 ## 2. Telemetry Architecture Overview
 
@@ -50,7 +52,7 @@ This document details the metrics architecture, explains what each metric repres
                                                                   [ WebUI / CLI Tools / Scripts ]
 ```
 
----
+______________________________________________________________________
 
 ## 3. Complete Prometheus Metrics Catalog
 
@@ -58,74 +60,76 @@ All Prometheus metrics are exposed with the `ipfs_` prefix at `GET /metrics` and
 
 ### A. Swarm & Connection Lifecycle
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
-| `ipfs_swarm_peers` | Gauge | — | Current count of unique active swarm peers. |
-| `ipfs_swarm_connections_total` | Gauge | — | Total raw active connections across all transports. |
-| `ipfs_swarm_connections` | Gauge | `transport`, `direction` | Active connections categorized by transport (`tcp`, `quic-v1`, `ws`) and direction (`inbound`, `outbound`, `all`). |
-| `ipfs_swarm_peers_by_age` | Gauge | `age_bucket` | Number of active peers in duration tiers: `under_2m`, `2m_to_5m`, `5m_to_10m`, `10m_to_30m`, `over_30m`. |
-| `ipfs_swarm_peers_connected_over_5m` | Gauge | — | Gauge tracking peers connected continuously for $>5\text{ minutes}$. |
-| `ipfs_swarm_peers_connected_over_10m` | Gauge | — | Gauge tracking peers connected continuously for $>10\text{ minutes}$. |
-| `ipfs_swarm_peers_connected_over_30m` | Gauge | — | Gauge tracking long-lived anchor peers connected for $>30\text{ minutes}$. |
-| `ipfs_swarm_connects_total` | Counter | `transport` | Lifetime counter of successful connections established. |
-| `ipfs_swarm_disconnects_total` | Counter | `transport` | Lifetime counter of disconnection events. |
-| `ipfs_swarm_disconnect_reasons_total` | Counter | `reason_hint` | Disconnection root causes: `remote_closed_or_idle`, `handshake_failed_or_dial_cancelled`, `idle_timeout`. |
+| Metric Name                           | Type    | Labels                   | Description                                                                                                        |
+| :------------------------------------ | :------ | :----------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `ipfs_swarm_peers`                    | Gauge   | —                        | Current count of unique active swarm peers.                                                                        |
+| `ipfs_swarm_connections_total`        | Gauge   | —                        | Total raw active connections across all transports.                                                                |
+| `ipfs_swarm_connections`              | Gauge   | `transport`, `direction` | Active connections categorized by transport (`tcp`, `quic-v1`, `ws`) and direction (`inbound`, `outbound`, `all`). |
+| `ipfs_swarm_peers_by_age`             | Gauge   | `age_bucket`             | Number of active peers in duration tiers: `under_2m`, `2m_to_5m`, `5m_to_10m`, `10m_to_30m`, `over_30m`.           |
+| `ipfs_swarm_peers_connected_over_5m`  | Gauge   | —                        | Gauge tracking peers connected continuously for $>5\\text{ minutes}$.                                              |
+| `ipfs_swarm_peers_connected_over_10m` | Gauge   | —                        | Gauge tracking peers connected continuously for $>10\\text{ minutes}$.                                             |
+| `ipfs_swarm_peers_connected_over_30m` | Gauge   | —                        | Gauge tracking long-lived anchor peers connected for $>30\\text{ minutes}$.                                        |
+| `ipfs_swarm_connects_total`           | Counter | `transport`              | Lifetime counter of successful connections established.                                                            |
+| `ipfs_swarm_disconnects_total`        | Counter | `transport`              | Lifetime counter of disconnection events.                                                                          |
+| `ipfs_swarm_disconnect_reasons_total` | Counter | `reason_hint`            | Disconnection root causes: `remote_closed_or_idle`, `handshake_failed_or_dial_cancelled`, `idle_timeout`.          |
 
 ### B. Auto-Connector Pipeline & Watermarks
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
+| Metric Name                | Type  | Labels   | Description                                                                                                                      |
+| :------------------------- | :---- | :------- | :------------------------------------------------------------------------------------------------------------------------------- |
 | `ipfs_autoconnector_state` | Gauge | `metric` | Live configuration and state values: `low_watermark`, `high_watermark`, `min_connections`, `max_connections`, `in_flight_dials`. |
 
 ### C. Multiplexed Streams & Leak Detection
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
-| `ipfs_streams_active` | Gauge | `protocol` | Live open streams per protocol (`/ipfs/kad/1.0.0`, `/ipfs/bitswap/1.2.0`, `/ipfs/id/1.0.0`, `/ipfs/id/push/1.0.0`, `/ipfs/ping/1.0.0`). |
-| `ipfs_streams_active_by_direction` | Gauge | `direction` | Live open streams broken down by `inbound` vs `outbound`. |
-| `ipfs_streams_by_protocol_total` | Gauge | `direction`, `protocol` | Cumulative streams opened across protocol and direction. |
-| `ipfs_streams_opened_total` | Counter | — | Total network streams opened since node boot. |
-| `ipfs_streams_closed_total` | Counter | — | Total network streams closed cleanly. |
-| `ipfs_streams_leaked_total` | Counter | — | Total suspected leaked streams flagged by the background watchdog (lifetime $>300\text{s}$). |
-| `ipfs_streams_resets_total` | Counter | — | Total stream reset events observed. |
+| Metric Name                        | Type    | Labels                  | Description                                                                                                                             |
+| :--------------------------------- | :------ | :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| `ipfs_streams_active`              | Gauge   | `protocol`              | Live open streams per protocol (`/ipfs/kad/1.0.0`, `/ipfs/bitswap/1.2.0`, `/ipfs/id/1.0.0`, `/ipfs/id/push/1.0.0`, `/ipfs/ping/1.0.0`). |
+| `ipfs_streams_active_by_direction` | Gauge   | `direction`             | Live open streams broken down by `inbound` vs `outbound`.                                                                               |
+| `ipfs_streams_by_protocol_total`   | Gauge   | `direction`, `protocol` | Cumulative streams opened across protocol and direction.                                                                                |
+| `ipfs_streams_opened_total`        | Counter | —                       | Total network streams opened since node boot.                                                                                           |
+| `ipfs_streams_closed_total`        | Counter | —                       | Total network streams closed cleanly.                                                                                                   |
+| `ipfs_streams_leaked_total`        | Counter | —                       | Total suspected leaked streams flagged by the background watchdog (lifetime $>300\\text{s}$).                                           |
+| `ipfs_streams_resets_total`        | Counter | —                       | Total stream reset events observed.                                                                                                     |
 
 ### D. Bitswap & Content Routing
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
-| `ipfs_bitswap_bytes_sent_total` | Counter | — | Cumulative bytes sent to remote peers over Bitswap. |
-| `ipfs_bitswap_bytes_received_total` | Counter | — | Cumulative bytes downloaded from remote peers over Bitswap. |
-| `ipfs_bitswap_messages_sent_total` | Counter | — | Total Bitswap Protobuf messages transmitted. |
-| `ipfs_bitswap_messages_received_total` | Counter | — | Total Bitswap Protobuf messages received. |
-| `ipfs_dht_query_latency_seconds` | Histogram | — | Latency distribution of DHT `find_providers` and peer routing queries. |
+| Metric Name                            | Type      | Labels | Description                                                            |
+| :------------------------------------- | :-------- | :----- | :--------------------------------------------------------------------- |
+| `ipfs_bitswap_bytes_sent_total`        | Counter   | —      | Cumulative bytes sent to remote peers over Bitswap.                    |
+| `ipfs_bitswap_bytes_received_total`    | Counter   | —      | Cumulative bytes downloaded from remote peers over Bitswap.            |
+| `ipfs_bitswap_messages_sent_total`     | Counter   | —      | Total Bitswap Protobuf messages transmitted.                           |
+| `ipfs_bitswap_messages_received_total` | Counter   | —      | Total Bitswap Protobuf messages received.                              |
+| `ipfs_dht_query_latency_seconds`       | Histogram | —      | Latency distribution of DHT `find_providers` and peer routing queries. |
 
 ### E. Blockstore & Storage
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
-| `ipfs_blockstore_blocks_total` | Gauge | — | Total number of blocks stored locally in the Blockstore. |
-| `ipfs_blockstore_size_bytes` | Gauge | — | Total storage size consumed by raw blocks in bytes. |
-| `ipfs_gc_runs_total` | Counter | — | Total number of garbage collection cycles executed. |
-| `ipfs_gc_reclaimed_blocks_total` | Counter | — | Cumulative unpinned blocks reclaimed by GC. |
+| Metric Name                      | Type    | Labels | Description                                              |
+| :------------------------------- | :------ | :----- | :------------------------------------------------------- |
+| `ipfs_blockstore_blocks_total`   | Gauge   | —      | Total number of blocks stored locally in the Blockstore. |
+| `ipfs_blockstore_size_bytes`     | Gauge   | —      | Total storage size consumed by raw blocks in bytes.      |
+| `ipfs_gc_runs_total`             | Counter | —      | Total number of garbage collection cycles executed.      |
+| `ipfs_gc_reclaimed_blocks_total` | Counter | —      | Cumulative unpinned blocks reclaimed by GC.              |
 
 ### F. Host Process & Resource Footprint
 
-| Metric Name | Type | Labels | Description |
-| :--- | :--- | :--- | :--- |
-| `ipfs_process_cpu_percent` | Gauge | — | High-precision CPU utilization percentage of the node process. |
-| `ipfs_process_memory_rss_bytes` | Gauge | — | Resident Set Size (physical RAM) in bytes. |
-| `ipfs_process_memory_vms_bytes` | Gauge | — | Virtual Memory Size in bytes. |
-| `ipfs_process_open_fds` | Gauge | — | Active file descriptor count (monitors OS socket limits). |
-| `ipfs_process_uptime_seconds` | Gauge | — | Node process uptime in seconds. |
+| Metric Name                     | Type  | Labels | Description                                                    |
+| :------------------------------ | :---- | :----- | :------------------------------------------------------------- |
+| `ipfs_process_cpu_percent`      | Gauge | —      | High-precision CPU utilization percentage of the node process. |
+| `ipfs_process_memory_rss_bytes` | Gauge | —      | Resident Set Size (physical RAM) in bytes.                     |
+| `ipfs_process_memory_vms_bytes` | Gauge | —      | Virtual Memory Size in bytes.                                  |
+| `ipfs_process_open_fds`         | Gauge | —      | Active file descriptor count (monitors OS socket limits).      |
+| `ipfs_process_uptime_seconds`   | Gauge | —      | Node process uptime in seconds.                                |
 
----
+______________________________________________________________________
 
 ## 4. Live Diagnostic & Inspection Endpoints
 
 For interactive CLI debugging, automated health checks, or web dashboard polling, `py-ipfs-lite` provides rich JSON endpoints:
 
 ### 1. Swarm Peers (`GET /api/v0/swarm/peers`)
+
 Returns the complete list of connected peers with active connection duration, multiaddrs, age tiers, and directional stream counts:
+
 ```json
 {
   "count": 189,
@@ -147,7 +151,9 @@ Returns the complete list of connected peers with active connection duration, mu
 ```
 
 ### 2. Stream Leak Watchdog (`GET /api/v0/swarm/stream_stats`)
+
 Snapshot of the background stream leak monitor:
+
 ```json
 {
   "CurrentOpenStreams": 25,
@@ -161,7 +167,9 @@ Snapshot of the background stream leak monitor:
 ```
 
 ### 3. Memory & Runtime Profiling (`GET /api/v0/debug/memory`)
+
 Deep memory and coroutine introspection:
+
 ```json
 {
   "total_objects": 381281,
@@ -177,10 +185,11 @@ Deep memory and coroutine introspection:
 ```
 
 ### 4. Routing Table & PeerStore Inventory
-* `GET /api/v0/debug/routing_table`: Returns total count and peer IDs currently resident in K-buckets.
-* `GET /api/v0/debug/peerstore`: Returns total count and peer IDs stored in the PeerStore.
 
----
+- `GET /api/v0/debug/routing_table`: Returns total count and peer IDs currently resident in K-buckets.
+- `GET /api/v0/debug/peerstore`: Returns total count and peer IDs stored in the PeerStore.
+
+______________________________________________________________________
 
 ## 5. Dashboarding & Frontend Roadmap
 
@@ -206,20 +215,22 @@ Deep memory and coroutine introspection:
 ```
 
 ### Planned Visualizations & Tooling:
+
 1. **Official Grafana Dashboard Template:**
    - Bundling a production-ready `grafana-dashboard.json` in `docs/dashboards/` tracking swarm watermarks, peer duration distribution, and Bitswap throughput over 1h/24h/7d windows.
-2. **Interactive WebUI Status Page:**
+1. **Interactive WebUI Status Page:**
    - A lightweight, self-contained single-page dashboard served at `/webui` or `/status` rendering real-time peer topology, age charts, and diagnostic controls.
-3. **Event Streaming / WebSocket Hook:**
+1. **Event Streaming / WebSocket Hook:**
    - Exposing a `/api/v0/events` WebSocket stream streaming live DHT random walks, peer connect/disconnect events, and block transfer updates.
 
----
+______________________________________________________________________
 
 ## 6. Questions for the Community
 
 1. **Dashboard Preferences:** Do you prefer standalone Grafana dashboards scraped via Prometheus, or an embedded lightweight WebUI directly built into the daemon?
-2. **Additional Metrics:** What additional subsystem metrics (e.g., IPNS publish latency, CAR export speed, UnixFS DAG traversal rate) would you like to see added?
-3. **Alerting Rules:** What standard Prometheus alerting rules (e.g., `PeerCountDropAlert`, `StreamLeakDetectedAlert`, `MemoryThresholdAlert`) would be most useful as defaults?
+1. **Additional Metrics:** What additional subsystem metrics (e.g., IPNS publish latency, CAR export speed, UnixFS DAG traversal rate) would you like to see added?
+1. **Alerting Rules:** What standard Prometheus alerting rules (e.g., `PeerCountDropAlert`, `StreamLeakDetectedAlert`, `MemoryThresholdAlert`) would be most useful as defaults?
 
----
+______________________________________________________________________
+
 *Please share your feedback, monitoring setups, and ideas in the discussion below!*

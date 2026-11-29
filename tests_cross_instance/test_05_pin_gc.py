@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Test 05: Pinning & Garbage Collection"""
+
+import json
 import os
 import time
-import json
 
-from tests_cross_instance import DEV_URL, PROD_URL, DEV_ADDR, PROD_ADDR
-from tests_cross_instance.helpers import api, upload_multipart, connect_nodes
+from tests_cross_instance import DEV_ADDR, DEV_URL, PROD_ADDR, PROD_URL
+from tests_cross_instance.helpers import api, connect_nodes, upload_multipart
 
 passed = 0
 failed = 0
@@ -59,7 +60,9 @@ def main():
 
     def test_add_content():
         nonlocal test_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "pin_test.txt", test_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "pin_test.txt", test_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         test_cid = data.get("Hash", data.get("hash", ""))
         assert test_cid, f"no hash: {data}"
@@ -81,7 +84,7 @@ def main():
         status, data = api(DEV_URL, "/api/v0/pin/ls")
         assert status == 200, f"pin/ls failed: {status}"
         all_pins_str = json.dumps(data)
-        assert test_cid in all_pins_str, f"CID not found in pins"
+        assert test_cid in all_pins_str, "CID not found in pins"
         pins = data.get("PinKeys", data.get("keys", []))
         return f"{len(pins)} pins, CID found"
 
@@ -90,7 +93,9 @@ def main():
     def test_gc_preserves_pin():
         """Add locally, pin, GC, verify survival."""
         local_content = b"GC survival test " + os.urandom(64)
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "gc_test.txt", local_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "gc_test.txt", local_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         local_cid = data.get("Hash", data.get("hash", ""))
         assert local_cid, f"no hash: {data}"
@@ -102,7 +107,7 @@ def main():
         # Verify we can cat it
         status, data = api(DEV_URL, f"/api/v0/cat?arg={local_cid}", timeout=30)
         assert status == 200, f"cat before GC failed: {status}"
-        assert data == local_content, f"content mismatch before GC"
+        assert data == local_content, "content mismatch before GC"
 
         # Run GC
         status, gc_data = api(DEV_URL, "/api/v0/repo/gc")
@@ -110,8 +115,10 @@ def main():
 
         # Verify pinned file still accessible
         status, data = api(DEV_URL, f"/api/v0/cat?arg={local_cid}", timeout=30)
-        assert status == 200, f"cat after GC failed: {status} — pinned file was deleted!"
-        assert data == local_content, f"data mismatch after GC"
+        assert (
+            status == 200
+        ), f"cat after GC failed: {status} — pinned file was deleted!"
+        assert data == local_content, "data mismatch after GC"
         return f"GC ran, pinned file survived ({len(data)} bytes)"
 
     test("5.4 GC survival test (dev)", test_gc_preserves_pin)
@@ -135,7 +142,7 @@ def main():
 
         # The unpinned content may or may not be GC'd depending on references
         # This test verifies GC runs without error
-        return f"GC ran without error"
+        return "GC ran without error"
 
     test("5.5 GC runs without error (dev)", test_gc_removes_unpinned)
 
@@ -150,15 +157,20 @@ def main():
             # Content fetched, now pin it
             status, _ = api(PROD_URL, f"/api/v0/pin/add?arg={test_cid}&recursive=true")
             assert status == 200, f"pin failed: {status}"
-            return f"cross-instance fetch + pin OK"
+            return "cross-instance fetch + pin OK"
         return f"KNOWN ISSUE: cannot fetch for pin (DHT providers not propagating, status={status})"
 
-    test("5.6 Pin add (cross-instance: prod pins dev's content)", test_pin_add_cross_instance)
+    test(
+        "5.6 Pin add (cross-instance: prod pins dev's content)",
+        test_pin_add_cross_instance,
+    )
 
     def test_pin_remove():
         """Test unpinning."""
         local_content = b"Unpin test " + os.urandom(16)
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "unpin_test.txt", local_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "unpin_test.txt", local_content
+        )
         assert status == 200, f"add failed: {status}"
         cid = data.get("Hash", data.get("hash", ""))
         assert cid, f"no hash: {data}"
@@ -173,16 +185,18 @@ def main():
 
         # Verify not pinned
         status, data = api(DEV_URL, "/api/v0/pin/ls")
-        all_pins_str = json.dumps(data) if isinstance(data, dict) else str(data)
-        # CID should not be in pin list anymore (but may still be in store as unpinned)
-        return f"pin + unpin OK"
+        assert status == 200, f"pin/ls failed: {status}"
+        assert cid not in data.get("Keys", {})
+        return "pin + unpin OK"
 
     test("5.7 Pin add + remove (dev)", test_pin_remove)
 
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

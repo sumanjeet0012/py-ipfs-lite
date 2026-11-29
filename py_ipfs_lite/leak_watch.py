@@ -42,7 +42,8 @@ import logging
 import os
 import sys
 import time
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -197,7 +198,7 @@ def _rampup_anchor(samples: list[Sample]) -> int:
     return anchor
 
 
-def _ols(points: list[tuple[float, float]]) -> tuple[float, float, float]:
+def _ols(points: Sequence[tuple[float, float]]) -> tuple[float, float, float]:
     """Least squares slope, its standard error and r² for (x, y) points."""
     n = len(points)
     if n < 3:
@@ -325,7 +326,7 @@ class LeakWatch:
         self.interval = max(1.0, interval)
         self._samples: deque[Sample] = deque(maxlen=capacity)
         self._last_stats: dict[int, dict[str, float]] = {}
-        self._work: Counter[str] = Counter()
+        self._work: defaultdict[str, float] = defaultdict(float)
         self._first_seen: dict[int, dict[int, float]] = {}
         self._started = time.monotonic()
         self._last_logged_signature: tuple[Any, ...] | None = None

@@ -53,7 +53,7 @@ VOLUME ["/app/.py_ipfs_lite"]
 
 # Expose the API and Swarm ports
 EXPOSE 5001
-EXPOSE 4001
+EXPOSE 4001/tcp 4001/udp
 
 # Set the entrypoint to the CLI
 ENTRYPOINT ["py-ipfs-lite"]

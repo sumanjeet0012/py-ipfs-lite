@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Test 07: Block Operations"""
+
 import os
 import time
 
-from tests_cross_instance import DEV_URL, PROD_URL, DEV_ADDR, PROD_ADDR
-from tests_cross_instance.helpers import api, upload_multipart, connect_nodes, check_endpoint
+from tests_cross_instance import DEV_ADDR, DEV_URL, PROD_ADDR, PROD_URL
+from tests_cross_instance.helpers import (
+    api,
+    check_endpoint,
+    connect_nodes,
+    upload_multipart,
+)
 
 passed = 0
 failed = 0
@@ -59,7 +65,7 @@ def main():
         print("  All tests skipped — Block endpoints not implemented.")
         print()
         print("=" * 70)
-        print(f"  RESULTS: 0 passed, 0 failed, 4 skipped")
+        print("  RESULTS: 0 passed, 0 failed, 4 skipped")
         print("=" * 70)
         return 0
 
@@ -74,7 +80,9 @@ def main():
 
     def test_add_content():
         nonlocal test_cid
-        status, data = upload_multipart(DEV_URL, "/api/v0/add", "block_test.txt", test_content)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/add", "block_test.txt", test_content
+        )
         assert status == 200, f"add failed: {status} {data}"
         test_cid = data.get("Hash", data.get("hash", ""))
         assert test_cid, f"no hash: {data}"
@@ -101,7 +109,7 @@ def main():
         status, data = api(DEV_URL, f"/api/v0/block/get?arg={test_cid}", timeout=30)
         assert status == 200, f"block/get failed: {status}"
         assert isinstance(data, bytes), f"expected bytes, got {type(data)}"
-        assert data == test_content, f"block data mismatch"
+        assert data == test_content, "block data mismatch"
         return f"{len(data)} bytes, matches"
 
     test("7.3 Block get (local on dev)", test_block_get_local)
@@ -110,7 +118,9 @@ def main():
         if not has_put:
             return "skip"
         raw_block = b"Raw block content " + os.urandom(16)
-        status, data = upload_multipart(DEV_URL, "/api/v0/block/put", "raw.bin", raw_block)
+        status, data = upload_multipart(
+            DEV_URL, "/api/v0/block/put", "raw.bin", raw_block
+        )
         assert status == 200, f"block/put failed: {status} {data}"
         cid = data.get("Key", data.get("Hash", ""))
         assert cid, f"no CID: {data}"
@@ -119,17 +129,16 @@ def main():
     test("7.4 Block put (dev)", test_block_put)
 
     def test_block_stat_cross():
-        if not has_stat:
+        if not has_stat or not has_get:
             return "skip"
         assert test_cid, "no CID"
-        # Block won't exist locally on prod without DHT propagation
         connect_nodes(PROD_URL, DEV_ADDR)
-        time.sleep(3)
+        status, _ = api(PROD_URL, f"/api/v0/block/get?arg={test_cid}")
+        assert status == 200, f"remote block fetch failed: {status}"
         status, data = api(PROD_URL, f"/api/v0/block/stat?arg={test_cid}")
-        if status in (404, 405):
-            return f"KNOWN ISSUE: block not on prod (status={status}). DHT providers not propagating."
         assert status == 200, f"block/stat failed: {status} {data}"
-        return f"cross-instance block stat OK"
+        assert data["Size"] == len(test_content)
+        return "cross-instance block stat OK"
 
     test("7.5 Block stat (cross-instance: prod)", test_block_stat_cross)
 
@@ -140,10 +149,8 @@ def main():
         connect_nodes(PROD_URL, DEV_ADDR)
         time.sleep(3)
         status, data = api(PROD_URL, f"/api/v0/block/get?arg={test_cid}", timeout=30)
-        if status in (404, 405):
-            return f"KNOWN ISSUE: block not on prod (status={status}). DHT providers not propagating."
         assert status == 200, f"block/get failed: {status}"
-        assert isinstance(data, bytes) and data == test_content, f"data mismatch"
+        assert isinstance(data, bytes) and data == test_content, "data mismatch"
         return f"cross-instance block get OK, {len(data)} bytes"
 
     test("7.6 Block get (cross-instance: prod)", test_block_get_cross)
@@ -151,7 +158,9 @@ def main():
     print()
     print("=" * 70)
     issues = sum(1 for s, _, _ in results if s == "KNOWN ISSUE")
-    print(f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped")
+    print(
+        f"  RESULTS: {passed} passed, {failed} failed, {issues} known issues, {skipped} skipped"
+    )
     print("=" * 70)
     if failed > 0:
         print("  FAILURES:")

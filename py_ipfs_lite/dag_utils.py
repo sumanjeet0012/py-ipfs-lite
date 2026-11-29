@@ -1,3 +1,4 @@
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -27,7 +28,7 @@ def extract_cids(obj: Any, strict_missing: bool = False) -> list[bytes]:
 
     def _extract(curr: Any) -> None:
         if isinstance(curr, dict):
-            if "/" in curr and isinstance(curr["/"], (str, bytes)):
+            if len(curr) == 1 and isinstance(curr.get("/"), (str, bytes)):
                 try:
                     link_cid = parse_cid(curr["/"])
                     cids.append(cid_to_bytes(link_cid))
@@ -60,10 +61,10 @@ async def walk_dag(
     recursive: bool = True,
     strict_missing: bool = False,
 ) -> AsyncIterator[bytes]:
-    queue = [root_cid_bytes]
+    queue = deque([root_cid_bytes])
     visited = set()
     while queue:
-        curr_cid = queue.pop(0)
+        curr_cid = queue.popleft()
         if curr_cid in visited:
             continue
         visited.add(curr_cid)

@@ -108,11 +108,9 @@ uv run py-ipfs-lite add <file> [flags]
 
 All common flags, plus:
 
-| Flag                               | Type | Default       | Description                                                   |
-| ---------------------------------- | ---- | ------------- | ------------------------------------------------------------- |
-| `--chunker`                        | str  | `size-262144` | Chunking strategy. Format: `size-{bytes}`                     |
-| `--hash-fun`                       | str  | `sha2-256`    | Hash function for CID computation                             |
-| `--raw-leaves` / `--no-raw-leaves` | bool | `true`        | Store leaf blocks as raw bytes (matches Kubo's CIDv1 default) |
+| Flag        | Type | Default       | Description                                 |
+| ----------- | ---- | ------------- | ------------------------------------------- |
+| `--chunker` | str  | `size-262144` | Fixed chunk size in the form `size-{bytes}` |
 
 ### Examples
 

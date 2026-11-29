@@ -11,11 +11,19 @@ __pycache__/
 # Environments
 .env
 .venv
+.venv-*
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Local node and investigation data
+.py_ipfs_lite*
+.opencode-data
+.playwright-mcp
+downloads
+investigation
 
 # Testing and Coverage
 .pytest_cache/

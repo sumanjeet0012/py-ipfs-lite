@@ -60,7 +60,6 @@ async def test_tiered_routing():
 
 @pytest.mark.trio
 async def test_tiered_routing_put_value_failure():
-
     class FailingRouter:
         async def put_value(self, key, value):
             raise ValueError("Simulated failure")

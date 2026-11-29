@@ -3,14 +3,12 @@
 import collections
 import contextlib
 import logging
-from typing import Any
+from typing import Any, TypeVar
 
 from libp2p.crypto.ed25519 import create_new_key_pair
 from libp2p.crypto.keys import KeyPair
 
 from py_ipfs_lite.config import Config
-from py_ipfs_lite.connection_tracker import ConnectionStatsTracker
-from py_ipfs_lite.exceptions import PeerNotStartedError
 from py_ipfs_lite.interfaces import (
     BlockStore,
     DagService,
@@ -24,24 +22,13 @@ from py_ipfs_lite.peer.state import PeerState
 from py_ipfs_lite.pin import PinStore
 from py_ipfs_lite.reprovider import Reprovider
 
-from ._content import ContentMixin
-from ._hostfactory import HostFactoryMixin
 from ._lifecycle import LifecycleMixin
-from ._maintenance import MaintenanceMixin
-from ._naming import NamingMixin
-from ._pubsub import PubsubMixin
 
 logger = logging.getLogger(__name__)
+_PeerT = TypeVar("_PeerT", bound="Peer")
 
 
-class Peer(
-    ContentMixin,
-    NamingMixin,
-    PubsubMixin,
-    MaintenanceMixin,
-    LifecycleMixin,
-    HostFactoryMixin,
-):
+class Peer(LifecycleMixin):
     """
     High-level IPFS-lite peer.
 
@@ -86,7 +73,8 @@ class Peer(
         self._gc_lock = RWLock()
         self._state = PeerState.STOPPED
         self._exit_stack = contextlib.AsyncExitStack()
-        self.connection_tracker: ConnectionStatsTracker | None = None
+        self.connection_tracker = None
+        self._nursery = None
         self._auto_connector = None
         self._connection_pruner = None
         self._inflight_pings: set[Any] = set()
@@ -94,7 +82,7 @@ class Peer(
         self._provide_pending: set[str] = set()
         self._provide_sem: Any = None
         self._ping_service: Any = None
-        self._bootstrap_discovery: Any = None
+        self._bootstrap_discovery = None
         self._last_good_peer: Any | None = None
 
         # Pubsub/GossipSub
@@ -110,6 +98,26 @@ class Peer(
         self._auto_joined_topics: set[str] = set()
         self._own_ipns_topic: str = ""
 
+    @classmethod
+    async def new(
+        cls: type[_PeerT],
+        datastore: Datastore | None,
+        blockstore: BlockStore | None,
+        host: Host | None,
+        routing: Routing | None,
+        config: Config,
+    ) -> _PeerT:
+        """Create and start a peer using the supplied components."""
+        peer = cls(
+            config=config,
+            datastore=datastore,
+            blockstore=blockstore,
+            host=host,
+            routing=routing,
+        )
+        await peer.start()
+        return peer
+
     def block_store(self) -> Any:
         return self.blockstore
 
@@ -122,7 +130,3 @@ class Peer(
     async def stop(self) -> None:
         """Alias for :meth:`close`."""
         await self.close()
-
-    def _ensure_started(self) -> None:
-        if not self._started:
-            raise PeerNotStartedError("Peer not started. Call start() first.")

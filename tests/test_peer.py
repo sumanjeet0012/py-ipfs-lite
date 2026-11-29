@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 import trio
 
-from py_ipfs_lite.config import Config
+from py_ipfs_lite.config import AddParams, Config
 from py_ipfs_lite.peer import Peer
 
 
@@ -48,6 +48,41 @@ async def test_peer_lifecycle(memory_config):
     assert len(peer.host.addrs()) > 0
     await peer.close()
     assert peer._started is False
+
+
+@pytest.mark.trio
+async def test_peer_new_starts_a_peer():
+    config = Config(offline=True, blockstore_type="memory")
+    peer = await Peer.new(None, None, None, None, config)
+    try:
+        node = await peer.add_node({"ready": True})
+        assert await peer.get_node(node) == {"ready": True}
+    finally:
+        await peer.close()
+
+
+@pytest.mark.trio
+async def test_download_progress_is_cumulative(memory_config, tmp_path):
+    data = b"123456789a"
+    path = tmp_path / "download"
+    updates = []
+    async with Peer(memory_config) as peer:
+        cid = await peer.add_file(data, params=AddParams(chunker="size-4"))
+        await peer.get_file(
+            cid,
+            output_path=str(path),
+            progress_callback=lambda current, total: updates.append((current, total)),
+        )
+
+    assert path.read_bytes() == data
+    assert updates == [(4, 10), (8, 10), (10, 10)]
+
+
+@pytest.mark.trio
+async def test_add_file_reports_unsupported_options(memory_config):
+    async with Peer(memory_config) as peer:
+        with pytest.raises(ValueError, match="only supports customizing the chunker"):
+            await peer.add_file(b"example", params=AddParams(raw_leaves=False))
 
 
 @pytest.mark.trio
@@ -576,111 +611,27 @@ async def test_offline_ipns_methods_raise_error():
             await peer.publish_name("/ipfs/x")
 
 
-@pytest.mark.skip(reason="macOS python 3.12 libcrypto abort issue")
 @pytest.mark.trio
-async def test_fetch_local_block_with_affinity(memory_config):
-    import os
-    import tempfile
-
-    from libp2p.bitswap.cid import cid_to_bytes
+@pytest.mark.parametrize("batch_fetch", [False, True])
+async def test_fetch_local_block_with_affinity(batch_fetch):
     from libp2p.bitswap.dag import decode_dag_pb
 
-    from py_ipfs_lite.peer import Peer
-
-    # Create two peers
-    async with Peer(memory_config, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as peer1:
-        async with Peer(memory_config, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as peer2:
-            from libp2p.peer.peerinfo import info_from_p2p_addr
-
-            # Connect them
-            peer1_addr = peer1.host.addrs()[0]
-            await peer2.host.connect(info_from_p2p_addr(peer1_addr))
-
-            # Create a file large enough to have at least 2 leaf blocks (>256KB)
+    config = Config(offline=True, blockstore_type="memory")
+    target_config = Config(
+        offline=True, blockstore_type="memory", bitswap_batch_fetch=batch_fetch
+    )
+    listen = ["/ip4/127.0.0.1/tcp/0"]
+    async with Peer(config, listen_addrs=listen) as source:
+        async with Peer(target_config, listen_addrs=listen) as target:
             data = b"x" * (300 * 1024)
-            with tempfile.NamedTemporaryFile(delete=False) as f:
-                f.write(data)
-                temp_path = f.name
+            root = await source.add_file(data)
+            links, _ = decode_dag_pb(await source.fetch_block(root))
+            assert len(links) >= 2
 
-            try:
-                # Add to peer1
-                root_cid_str = await peer1.add_file(temp_path)
-
-                # Find the first child link
-                root_data = await peer1._exchange.get_block(root_cid_str)
-                links, _ = decode_dag_pb(root_data)
-                assert len(links) >= 2, "File should have at least 2 child blocks"
-
-                # Pre-seed ONLY the first child block into peer2's blockstore
-                first_child_cid = links[0].cid
-                first_child_data = await peer1._exchange.get_block(first_child_cid)
-                # Use raw put to blockstore so Bitswap knows about it
-                await peer2.blockstore.put(
-                    cid_to_bytes(first_child_cid), first_child_data
-                )
-
-                # Now have peer2 fetch the whole file
-                # Without the fix, it will fetch root from peer1,
-                # hit local store for child1 (setting affinity to b'local'),
-                # then try to dial b'local' for child2 and crash!
-                fetched_data = await peer2.get_file(root_cid_str)
-                assert fetched_data == data
-
-            finally:
-                os.unlink(temp_path)
-
-
-@pytest.mark.skip(reason="macOS python 3.12 libcrypto abort issue")
-@pytest.mark.trio
-async def test_fetch_local_block_with_affinity_batch():
-    import os
-    import tempfile
-
-    from libp2p.bitswap.cid import cid_to_bytes
-    from libp2p.bitswap.dag import decode_dag_pb
-
-    from py_ipfs_lite.config import Config
-    from py_ipfs_lite.peer import Peer
-
-    memory_config1 = Config(offline=False, blockstore_type="memory")
-    memory_config2 = Config(offline=False, blockstore_type="memory")
-    memory_config2.bitswap_batch_fetch = True
-
-    # Create two peers
-    async with Peer(memory_config1, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as peer1:
-        async with Peer(memory_config2, listen_addrs=["/ip4/127.0.0.1/tcp/0"]) as peer2:
-            from libp2p.peer.peerinfo import info_from_p2p_addr
-
-            # Connect them
-            peer1_addr = peer1.host.addrs()[0]
-            await peer2.host.connect(info_from_p2p_addr(peer1_addr))
-
-            # Create a file large enough to have at least 2 leaf blocks (>256KB)
-            data = b"x" * (300 * 1024)
-            with tempfile.NamedTemporaryFile(delete=False) as f:
-                f.write(data)
-                temp_path = f.name
-
-            try:
-                # Add to peer1
-                root_cid_str = await peer1.add_file(temp_path)
-
-                # Find the first child link
-                root_data = await peer1._exchange.get_block(root_cid_str)
-                links, _ = decode_dag_pb(root_data)
-                assert len(links) >= 2, "File should have at least 2 child blocks"
-
-                # Pre-seed ONLY the first child block into peer2's blockstore
-                first_child_cid = links[0].cid
-                first_child_data = await peer1._exchange.get_block(first_child_cid)
-                # Use raw put to blockstore so Bitswap knows about it
-                await peer2.blockstore.put(
-                    cid_to_bytes(first_child_cid), first_child_data
-                )
-
-                # Now have peer2 fetch the whole file
-                fetched_data = await peer2.get_file(root_cid_str)
-                assert fetched_data == data
-
-            finally:
-                os.unlink(temp_path)
+            # A local leaf should preserve the affinity for the remote provider.
+            first_leaf_cid = links[0].cid
+            await target.blockstore.put(
+                first_leaf_cid, await source.fetch_block(first_leaf_cid)
+            )
+            provider_addr = str(source.host.addrs()[0])
+            assert await target.get_file(root, provider_addr=provider_addr) == data

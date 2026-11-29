@@ -4,6 +4,7 @@ import tempfile
 import pytest
 
 from py_ipfs_lite.config import Config
+from py_ipfs_lite.exceptions import CarParseError
 from py_ipfs_lite.peer import Peer
 
 
@@ -191,3 +192,19 @@ async def test_import_car_truncated(fs_config, tmp_path):
             await peer2.close()
     finally:
         await peer.close()
+
+
+@pytest.mark.trio
+async def test_import_rejects_invalid_section_before_storing_blocks(tmp_path):
+    config = Config(offline=True, blockstore_type="memory")
+    archive = tmp_path / "invalid.car"
+    async with Peer(config) as source:
+        cid = await source.add_file(b"verified block")
+        await source.export_car(cid, str(archive))
+    with archive.open("ab") as f:
+        f.write(b"\x00")
+
+    async with Peer(config) as target:
+        with pytest.raises(CarParseError, match="Empty CAR block section"):
+            await target.import_car(str(archive))
+        assert not await target.has_block(cid)

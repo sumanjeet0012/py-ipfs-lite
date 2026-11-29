@@ -6,13 +6,12 @@ import json
 import logging
 import os
 import time
-from typing import (
-    Any,
-)
+from typing import Any, cast
 
 import trio
+from libp2p.abc import IHost, ISubscriptionAPI
 
-from py_ipfs_lite.peer.state import PeerState
+from py_ipfs_lite.peer.state import PeerState, _PeerState
 
 try:
     from libp2p.pubsub.gossipsub import GossipSub
@@ -31,7 +30,7 @@ except ImportError:
 logger = logging.getLogger("py_ipfs_lite.peer")
 
 
-class PubsubMixin:
+class PubsubMixin(_PeerState):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
 
     async def _init_pubsub(self) -> None:
@@ -41,8 +40,9 @@ class PubsubMixin:
             return
 
         raw_host = getattr(self.host, "_host", self.host)
-        if raw_host is None:
-            logger.warning("Cannot init pubsub: no raw host")
+        nursery = self._nursery
+        if raw_host is None or nursery is None:
+            logger.warning("Cannot init pubsub without a host and nursery")
             return
 
         from libp2p.custom_types import TProtocol
@@ -55,19 +55,20 @@ class PubsubMixin:
             degree=self.config.gossipsub_degree,
             degree_low=self.config.gossipsub_degree_low,
             degree_high=self.config.gossipsub_degree_high,
-            heartbeat_interval=self.config.gossipsub_heartbeat_interval,
+            heartbeat_interval=self.config.gossipsub_heartbeat_interval,  # type: ignore[arg-type]
             time_to_live=self.config.gossipsub_time_to_live,
         )
 
-        self.pubsub = Pubsub(raw_host, self._gossipsub)
+        libp2p_host = cast(IHost, raw_host)
+        self.pubsub = Pubsub(libp2p_host, self._gossipsub)
 
         # Start pubsub services using TrioManager in our nursery
         async def _run_pubsub_service(service: Any) -> None:
             manager = TrioManager(service)
             await manager.run()
 
-        self._nursery.start_soon(_run_pubsub_service, self.pubsub)
-        self._nursery.start_soon(_run_pubsub_service, self._gossipsub)
+        nursery.start_soon(_run_pubsub_service, self.pubsub)
+        nursery.start_soon(_run_pubsub_service, self._gossipsub)
 
         # Wait for services to start
         await trio.sleep(1)
@@ -79,7 +80,7 @@ class PubsubMixin:
             await self.subscribe_pubsub_topic(topic)
 
         # Auto-subscribe to IPNS topic if we have a peer ID
-        peer_id = raw_host.get_id()
+        peer_id = libp2p_host.get_id()
         if peer_id:
             ipns_topic = f"/ipns/{peer_id.to_base58()}"
             self._own_ipns_topic = ipns_topic
@@ -101,7 +102,7 @@ class PubsubMixin:
 
         # Adaptive topic join: watch peer_topics and subscribe to shared topics.
         if self.config.pubsub_auto_join_min_peers > 0:
-            self._nursery.start_soon(self._pubsub_topic_discovery_loop)
+            nursery.start_soon(self._pubsub_topic_discovery_loop)
 
     def _protected_pubsub_topics(self) -> set[str]:
         """Topics never subject to auto-leave (configured + our own IPNS)."""
@@ -220,8 +221,8 @@ class PubsubMixin:
         for topic in list(self._pubsub_subscriptions):
             if topic in self._protected_pubsub_topics():
                 continue
-            st = self._topic_stats.get(topic)
-            if st is not None and st["misses"] >= leave_after:
+            topic_stats = self._topic_stats.get(topic)
+            if topic_stats is not None and topic_stats["misses"] >= leave_after:
                 sub = self._pubsub_subscriptions.pop(topic, None)
                 try:
                     if sub is not None and hasattr(sub, "unsubscribe"):
@@ -286,7 +287,8 @@ class PubsubMixin:
 
     async def subscribe_pubsub_topic(self, topic: str) -> None:
         """Subscribe to a pubsub topic and start receive loop."""
-        if self.pubsub is None:
+        nursery = self._nursery
+        if self.pubsub is None or nursery is None:
             logger.warning(f"Cannot subscribe to {topic}: pubsub not initialized")
             return
 
@@ -299,7 +301,7 @@ class PubsubMixin:
             self._pubsub_subscriptions[topic] = subscription
 
             # Start receive loop for this topic
-            self._nursery.start_soon(self._pubsub_receive_loop, topic, subscription)
+            nursery.start_soon(self._pubsub_receive_loop, topic, subscription)
 
             logger.info(f"Subscribed to pubsub topic: {topic}")
         except Exception as e:
@@ -328,7 +330,9 @@ class PubsubMixin:
         buffer.clear()
         return messages
 
-    async def _pubsub_receive_loop(self, topic: str, subscription: Any) -> None:
+    async def _pubsub_receive_loop(
+        self, topic: str, subscription: ISubscriptionAPI
+    ) -> None:
         """Receive loop for the given pubsub topic."""
         logger.debug(f"Starting pubsub receive loop for {topic}")
         # The topic may have been auto-left between scheduling this task and
@@ -336,9 +340,9 @@ class PubsubMixin:
         if self._pubsub_subscriptions.get(topic) is not subscription:
             return
         buffer = self._pubsub_messages.setdefault(topic, collections.deque(maxlen=100))
-        while self._state == PeerState.RUNNING:
+        while self._state in (PeerState.STARTING, PeerState.RUNNING):
             try:
-                msg = await subscription.get()
+                msg: Any = await subscription.get()
                 try:
                     from_id = getattr(msg, "from_id", None)
                     if from_id is not None and hasattr(from_id, "to_base58"):

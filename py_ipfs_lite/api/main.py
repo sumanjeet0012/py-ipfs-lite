@@ -47,25 +47,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, None]:
     # Start the peer
     await peer.start()
 
-    if not peer.config.offline:
-        from py_ipfs_lite.cli import DEFAULT_BOOTSTRAP_PEERS
-
-        # Start bootstrap in the background so we don't block API startup.
-        if hasattr(peer, "_nursery") and peer._nursery:
-            peer._nursery.start_soon(peer.bootstrap, DEFAULT_BOOTSTRAP_PEERS)
-        else:
-            await peer.bootstrap(DEFAULT_BOOTSTRAP_PEERS)
-
-    import typing
-
-    from py_ipfs_lite.interfaces import HostAdapter
-
-    host = typing.cast(HostAdapter, peer.host)
-    logger.info(f"Daemon P2P Peer ID: {host.id()}")
-    for addr in host.addrs():
-        logger.info(f"  P2P Listening on: {addr}")
-
     try:
+        if not peer.config.offline:
+            from py_ipfs_lite.cli import DEFAULT_BOOTSTRAP_PEERS
+
+            if peer._nursery is not None:
+                peer._nursery.start_soon(peer.bootstrap, DEFAULT_BOOTSTRAP_PEERS)
+            else:
+                await peer.bootstrap(DEFAULT_BOOTSTRAP_PEERS)
+
+        if peer.host is not None:
+            logger.info("Daemon P2P Peer ID: %s", peer.host.id())
+            for addr in peer.host.addrs():
+                logger.info("  P2P Listening on: %s", addr)
+
         yield
     finally:
         await peer.close()
@@ -88,6 +83,8 @@ def create_app() -> FastAPI:
     )
 
     application = FastAPI(title="py-ipfs-lite HTTP API", lifespan=lifespan)
+    application.add_exception_handler(IPFSLiteError, ipfs_lite_exception_handler)
+    application.add_exception_handler(Exception, generic_exception_handler)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -112,11 +109,7 @@ def create_app() -> FastAPI:
     return application
 
 
-app = create_app()
-
-
-@app.exception_handler(IPFSLiteError)
-async def ipfs_lite_exception_handler(request: Request, exc: IPFSLiteError) -> Any:
+async def ipfs_lite_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     status_code = 500
     if isinstance(exc, (BlockNotFoundError, PinNotFoundError, RoutingError)):
         status_code = 404
@@ -131,7 +124,9 @@ async def ipfs_lite_exception_handler(request: Request, exc: IPFSLiteError) -> A
     return JSONResponse(status_code=status_code, content={"detail": str(exc)})
 
 
-@app.exception_handler(Exception)
-async def generic_exception_handler(request: Request, exc: Exception) -> Any:
-    logger.error(f"Internal server error: {exc}")
+async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.error("Internal server error", exc_info=exc)
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+app = create_app()

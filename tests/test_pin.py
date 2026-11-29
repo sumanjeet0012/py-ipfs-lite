@@ -78,8 +78,7 @@ async def test_atomic_save():
         )
 
         # Check that the .tmp file doesn't exist anymore, meaning the swap was successful
-        tmp_file = pin_file.with_suffix(".tmp")
-        assert not tmp_file.exists()
+        assert list(pin_file.parent.iterdir()) == [pin_file]
 
         # Check that the target file does exist and has correct contents
         assert pin_file.exists()
@@ -119,8 +118,6 @@ def test_pin_upgrade_and_downgrade(tmp_path):
     )
 
     # Test downgrade rejection (recursive -> direct)
-    import pytest
-
     with pytest.raises(PinError, match="already pinned recursively"):
         store.add_pin(
             "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi", "direct"
@@ -132,3 +129,51 @@ def test_pin_upgrade_and_downgrade(tmp_path):
         )
         == "recursive"
     )
+
+
+def test_failed_pin_write_preserves_memory_and_disk(tmp_path, monkeypatch):
+    from py_ipfs_lite.exceptions import PinError
+    from py_ipfs_lite.pin import PinStore
+
+    pin_file = tmp_path / "pins.json"
+    store = PinStore(str(pin_file))
+    cid = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"
+    store.add_pin(cid, "direct")
+
+    def fail_replace(*args):
+        raise OSError("write failed")
+
+    monkeypatch.setattr("py_ipfs_lite.pin.os.replace", fail_replace)
+    with pytest.raises(PinError, match="Failed to save pins"):
+        store.add_pin(cid, "recursive")
+    with pytest.raises(PinError, match="Failed to save pins"):
+        store.remove_pin(cid)
+
+    assert store.get_pins() == PinStore(str(pin_file)).get_pins() == {cid: "direct"}
+    assert list(tmp_path.iterdir()) == [pin_file]
+
+
+def test_corrupt_pin_store_cannot_open_as_empty(tmp_path):
+    from py_ipfs_lite.exceptions import PinError
+    from py_ipfs_lite.pin import PinStore
+
+    pin_file = tmp_path / "pins.json"
+    pin_file.write_text("{")
+    with pytest.raises(PinError, match="Failed to load pins"):
+        PinStore(str(pin_file))
+
+
+@pytest.mark.trio
+async def test_gc_aborts_if_it_cannot_read_a_pinned_root(memory_config, monkeypatch):
+    async with Peer(memory_config) as peer:
+        child = await peer.add_node({"data": "child"})
+        parent = await peer.add_node({"child": {"/": child}})
+        await peer.add_pin(parent)
+
+        async def fail_get(cid):
+            raise OSError("blockstore unavailable")
+
+        monkeypatch.setattr(peer.blockstore, "get", fail_get)
+        with pytest.raises(OSError, match="blockstore unavailable"):
+            await peer.gc()
+        assert await peer.has_block(child)

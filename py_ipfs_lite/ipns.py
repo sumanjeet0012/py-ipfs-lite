@@ -12,6 +12,7 @@ from py_ipfs_lite.exceptions import RoutingError
 logger = logging.getLogger(__name__)
 
 SIGNATURE_PREFIX = b"ipns-signature:"
+DEFAULT_TTL_NS = 5 * 60 * 1_000_000_000
 
 
 def _format_rfc3339(dt: datetime) -> str:
@@ -46,8 +47,9 @@ def create_ipns_record(
         "Validity": validity_bytes,
         "ValidityType": 0,  # EOL
         "Sequence": sequence,
+        "TTL": DEFAULT_TTL_NS,
     }
-    cbor_bytes = cbor2.dumps(cbor_data_dict)
+    cbor_bytes = cbor2.dumps(cbor_data_dict, canonical=True)
 
     # Sign V2
     data_to_sign = SIGNATURE_PREFIX + cbor_bytes
@@ -64,6 +66,7 @@ def create_ipns_record(
     entry.signatureV1 = signature_v1
     entry.signatureV2 = signature_v2
     entry.sequence = sequence
+    entry.ttl = DEFAULT_TTL_NS
     entry.data = cbor_bytes
 
     # For Ed25519, the public key is usually inlined in the PeerID.

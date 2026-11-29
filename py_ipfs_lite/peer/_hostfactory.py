@@ -27,6 +27,7 @@ from py_ipfs_lite.metrics import (
     MetricsBlockStore,
 )
 from py_ipfs_lite.peer.setup import attach_libp2p_metrics
+from py_ipfs_lite.peer.state import _PeerState
 
 try:
     from libp2p.pubsub.gossipsub import GossipSub
@@ -45,7 +46,7 @@ except ImportError:
 logger = logging.getLogger("py_ipfs_lite.peer")
 
 
-class HostFactoryMixin:
+class HostFactoryMixin(_PeerState):
     """Mixed into :class:`py_ipfs_lite.peer.core.Peer`."""
 
     async def _create_host(self) -> Any:

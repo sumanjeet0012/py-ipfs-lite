@@ -2,10 +2,12 @@
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 
+from py_ipfs_lite.api.routers._shared import read_upload
 from py_ipfs_lite.peer import Peer
+from py_ipfs_lite.services import block_service
 
 router = APIRouter()
 
@@ -20,8 +22,6 @@ async def block_stat(
 ) -> Any:
     """Check if a block exists locally and get its size."""
     peer: Peer = request.app.state.peer
-    from py_ipfs_lite.services import block_service
-
     stat = await block_service.stat_block(peer, arg)
     return JSONResponse(content={"Key": stat.key, "Size": stat.size})
 
@@ -34,23 +34,15 @@ async def block_get(
     """Get a raw IPFS block."""
     peer: Peer = request.app.state.peer
 
-    from py_ipfs_lite.services import block_service
-
     data = await block_service.get_block(peer, arg)
     return Response(content=data, media_type="application/octet-stream")
 
 
 @router.post("/api/v0/block/put")
-async def block_put(request: Request, file: UploadFile | None = None) -> Any:
+async def block_put(request: Request) -> Any:
     """Store a raw IPFS block."""
     peer: Peer = request.app.state.peer
-    from py_ipfs_lite.services import block_service
-
-    if file is not None and hasattr(file, "read"):
-        data = await file.read()
-    else:
-        data = await request.body()
-
+    data = await read_upload(request, peer.config.max_upload_size, "file")
     if not data:
         raise HTTPException(status_code=400, detail="Missing or invalid file")
 
@@ -61,11 +53,9 @@ async def block_put(request: Request, file: UploadFile | None = None) -> Any:
 @router.post("/api/v0/block/rm")
 async def block_rm(
     request: Request,
-    arg: str = Query(..., description="Bash58 multihash of block(s) to remove"),
+    arg: str = Query(..., description="CID of the block to remove"),
 ) -> Any:
     """Remove a raw block from the local blockstore."""
     peer: Peer = request.app.state.peer
-    from py_ipfs_lite.services import block_service
-
     await block_service.remove_block(peer, arg)
     return JSONResponse(content={"Hash": arg, "Error": ""})

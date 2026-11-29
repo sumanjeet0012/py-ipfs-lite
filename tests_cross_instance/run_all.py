@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """Run all cross-instance tests in order."""
-import sys
+
 import os
+import sys
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tests_cross_instance import test_01_swarm
-from tests_cross_instance import test_02_content
-from tests_cross_instance import test_03_dag
-from tests_cross_instance import test_04_car
-from tests_cross_instance import test_05_pin_gc
-from tests_cross_instance import test_06_ipns
-from tests_cross_instance import test_07_block
-from tests_cross_instance import test_08_diagnostics
+from tests_cross_instance import (
+    DEV_ID,
+    DEV_URL,
+    PROD_ID,
+    PROD_URL,
+    test_01_swarm,
+    test_02_content,
+    test_03_dag,
+    test_04_car,
+    test_05_pin_gc,
+    test_06_ipns,
+    test_07_block,
+    test_08_diagnostics,
+)
 
 tests = [
     ("01 Swarm", test_01_swarm),
@@ -26,29 +33,27 @@ tests = [
     ("08 Diagnostics", test_08_diagnostics),
 ]
 
-total_passed = 0
-total_failed = 0
-total_skipped = 0
 
-print()
-print("=" * 70)
-print("  CROSS-INSTANCE FEATURE TESTS")
-print("=" * 70)
-print()
+def main():
+    if not all((DEV_URL, PROD_URL, DEV_ID, PROD_ID)):
+        print(
+            "Set IPFS_LITE_TEST_DEV_URL, IPFS_LITE_TEST_PROD_URL, "
+            "IPFS_LITE_TEST_DEV_ADDR and IPFS_LITE_TEST_PROD_ADDR for two test nodes. "
+            "Swarm multiaddrs must include a /p2p/<peer-id> suffix.",
+            file=sys.stderr,
+        )
+        return 2
 
-for name, module in tests:
-    print(f"Running {name}...")
-    rc = module.main()
-    if rc == 0:
-        total_passed += 1
-    else:
-        total_failed += 1
+    print("\nCROSS-INSTANCE FEATURE TESTS\n")
+    total_failed = 0
+    for name, module in tests:
+        print(f"Running {name}...")
+        total_failed += module.main() != 0
 
-print()
-print("=" * 70)
-print("  FINAL SUMMARY")
-print("=" * 70)
-print(f"  Test groups passed: {len(tests) - total_failed}")
-print(f"  Test groups failed: {total_failed}")
-print("=" * 70)
-print()
+    print(f"\nTest groups passed: {len(tests) - total_failed}")
+    print(f"Test groups failed: {total_failed}")
+    return int(total_failed > 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

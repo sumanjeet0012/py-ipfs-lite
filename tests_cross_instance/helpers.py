@@ -1,11 +1,10 @@
 """Shared helpers for cross-instance tests."""
+
 import json
 import time
-import urllib.request
-import urllib.parse
 import urllib.error
-
-from . import DEV_URL, PROD_URL, DEV_ADDR, PROD_ADDR
+import urllib.parse
+import urllib.request
 
 
 def api(base_url, path, data=None, method="POST", headers=None, timeout=60):
@@ -21,7 +20,9 @@ def api(base_url, path, data=None, method="POST", headers=None, timeout=60):
             req_data = data
         elif isinstance(data, str):
             req_data = data.encode()
-    req = urllib.request.Request(url, data=req_data, method=method, headers=headers or {})
+    req = urllib.request.Request(
+        url, data=req_data, method=method, headers=headers or {}
+    )
     try:
         resp = urllib.request.urlopen(req, timeout=timeout)
         content_type = resp.headers.get("Content-Type", "")
@@ -41,9 +42,9 @@ def api(base_url, path, data=None, method="POST", headers=None, timeout=60):
 
 
 def check_endpoint(base_url, path):
-    """Check if an endpoint is implemented (not 404/405)."""
-    status, _ = api(base_url, path + "?arg=test", timeout=10)
-    return status not in (404, 405, -1)
+    """Check for a route without calling a state-changing handler."""
+    status, _ = api(base_url, path, method="OPTIONS", timeout=10)
+    return status in (200, 204, 405)
 
 
 def upload_multipart(base_url, path, filename, file_bytes, extra_fields=None):
@@ -87,7 +88,9 @@ def upload_multipart(base_url, path, filename, file_bytes, extra_fields=None):
 
 def connect_nodes(from_url, to_addr):
     """Connect two nodes via swarm/connect."""
-    status, data = api(from_url, f"/api/v0/swarm/connect?arg={urllib.parse.quote(to_addr, safe='')}")
+    status, data = api(
+        from_url, f"/api/v0/swarm/connect?arg={urllib.parse.quote(to_addr, safe='')}"
+    )
     time.sleep(2)
     return status, data
 

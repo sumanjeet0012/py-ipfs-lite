@@ -69,8 +69,7 @@ class Config:
     pubsub_leave_misses: int = 4
     # Persist auto-joined topics to disk and rejoin them instantly on boot.
     pubsub_persist_topics: bool = True
-    # Comma-separated list of transports to enable (e.g. "tcp", "tcp,quic", "tcp,ws,quic").
-    # Set via IPFS_LITE_TRANSPORTS env var.
+    # Comma-separated transports, configured via IPFS_LITE_TRANSPORTS.
     transports: str = "tcp,ws,quic"
 
     def __post_init__(self) -> None:

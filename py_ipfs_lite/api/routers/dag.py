@@ -1,15 +1,20 @@
 """IPLD DAG & CAR routes for the py-ipfs-lite HTTP API."""
 
 import json
+import tempfile
+from contextlib import aclosing
+from pathlib import Path
 from typing import Any
 
+import cbor2
 import trio
-from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 
-from py_ipfs_lite.api.routers._shared import local_block
+from py_ipfs_lite.api.routers._shared import limited_upload, read_upload
 from py_ipfs_lite.exceptions import BlockNotFoundError, InvalidCidError
 from py_ipfs_lite.peer import Peer
+from py_ipfs_lite.services import block_service
 
 router = APIRouter()
 
@@ -19,44 +24,38 @@ async def dag_put(
     request: Request,
     store_codec: str = Query("dag-json", alias="store-codec"),
     format: str | None = Query(None),
-    input_enc: str = Query("json", alias="input-enc"),
+    input_enc: str | None = Query(None, alias="input-enc"),
+    input_codec: str | None = Query(None, alias="input-codec"),
 ) -> Any:
     """Store a generic DAG node."""
     peer: Peer = request.app.state.peer
     codec = format if format else store_codec
+    encoding = input_codec or input_enc
 
-    content_type = request.headers.get("content-type", "")
-    if "multipart/form-data" in content_type:
-        form = await request.form()
-        file_field = form.get("file") or form.get("data")
-        if not file_field and form.keys():
-            file_field = form[list(form.keys())[0]]
-
-        if isinstance(file_field, UploadFile):
-            body = await file_field.read()
-        elif file_field is not None:
-            body = str(file_field).encode("utf-8")
-        else:
-            body = b""
-    else:
-        body = await request.body()
-
+    body = await read_upload(request, peer.config.max_upload_size, "file", "data")
     try:
-        try:
+        if encoding in ("cbor", "dag-cbor"):
+            node_data = cbor2.loads(body)
+        elif encoding == "raw":
+            node_data = body
+        elif encoding in ("json", "dag-json"):
             node_data = json.loads(body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            if codec in ("dag-cbor", "cbor") or input_enc in ("cbor", "raw"):
-                import cbor2
-
+        elif encoding is None:
+            try:
+                node_data = json.loads(body)
+            except (ValueError, UnicodeDecodeError):
+                if codec not in ("dag-cbor", "cbor"):
+                    raise
                 node_data = cbor2.loads(body)
-            else:
-                raise
+        else:
+            raise ValueError(f"Unsupported DAG input encoding: {encoding}")
+
         from py_ipfs_lite.services import dag_service
 
         result = await dag_service.put_node(peer, node_data, codec=codec)
         return JSONResponse(content={"Cid": {"/": result.cid}})
-    except (json.JSONDecodeError, RecursionError) as e:
-        raise HTTPException(status_code=400, detail=f"{str(e)} | Body: {repr(body)}")
+    except (ValueError, cbor2.CBORDecodeError, RecursionError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid DAG data: {exc}") from exc
 
 
 @router.post("/api/v0/dag/get")
@@ -80,8 +79,6 @@ async def dag_get(
 
     accept = request.headers.get("accept", "")
     if result.cid_codec in ("dag-cbor", "cbor") and "application/cbor" in accept:
-        import cbor2
-
         return Response(
             content=cbor2.dumps(result.node_data), media_type="application/cbor"
         )
@@ -101,7 +98,6 @@ async def dag_export(
 ) -> Response:
     """Export the DAG rooted at *arg* as a CARv1 file."""
     import os
-    import tempfile
 
     from fastapi.responses import FileResponse
     from starlette.background import BackgroundTask
@@ -111,7 +107,7 @@ async def dag_export(
     os.close(fd)
     try:
         await peer.export_car(arg, path)
-    except Exception:
+    except BaseException:
         os.unlink(path)
         raise
     return FileResponse(
@@ -123,29 +119,20 @@ async def dag_export(
 
 
 @router.post("/api/v0/dag/import")
-async def dag_import(request: Request, file: UploadFile | None = None) -> Any:
+async def dag_import(request: Request) -> Any:
     """Import a CAR file into the blockstore. Returns the root CIDs found."""
-    import os
-    import tempfile
-
     peer: Peer = request.app.state.peer
-    if file is not None and hasattr(file, "read"):
-        data = await file.read()
-    else:
-        data = await request.body()
-    if not data:
-        raise HTTPException(status_code=400, detail="Empty CAR payload")
-
-    fd, path = tempfile.mkstemp(suffix=".car", prefix="py-ipfs-lite-import-")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
+    with tempfile.TemporaryDirectory(prefix="py-ipfs-lite-import-") as directory:
+        path = str(Path(directory) / "import.car")
+        async with await trio.open_file(path, "wb") as f:
+            async with aclosing(
+                limited_upload(request, peer.config.max_upload_size, "file")
+            ) as chunks:
+                async for chunk in chunks:
+                    await f.write(chunk)
+            if not await f.tell():
+                raise HTTPException(status_code=400, detail="Empty CAR payload")
         roots = await peer.import_car(path)
-    finally:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
     return JSONResponse(content={"Roots": [{"Hash": r} for r in roots]})
 
 
@@ -158,74 +145,48 @@ async def refs_local_object(
 ) -> Any:
     """List references (child links) of a local DAG node."""
     from libp2p.bitswap.cid import (
+        cid_to_bytes,
         format_cid_for_display,
+        parse_cid,
+        parse_cid_codec,
     )
-    from libp2p.bitswap.cid import (
-        parse_cid as _parse_cid_raw,
-    )
+    from libp2p.bitswap.dag import decode_dag_pb
 
     from py_ipfs_lite.dag_utils import extract_cids
+    from py_ipfs_lite.peer import decode_node
 
-    # Validate the root exists locally before walking.
-    await local_block(request.app.state.peer, arg)
-    seen: set[str] = set()
-    out: list[dict[str, Any]] = []
+    try:
+        root = format_cid_for_display(parse_cid(arg))
+    except ValueError as exc:
+        raise InvalidCidError(f"Invalid CID: {arg}") from exc
 
-    def _cid_str(raw: bytes) -> str | None:
-        try:
-            return format_cid_for_display(_parse_cid_raw(raw))
-        except Exception:
-            return None
-
-    async def visit(cid_str: str) -> None:
-        if cid_str in seen:
-            return
-        seen.add(cid_str)
-        data = await local_block(request.app.state.peer, cid_str)
-
-        # dag-pb: decode protobuf links with names/sizes
-        try:
-            from libp2p.bitswap.dag_pb import decode_dag_pb
-
-            links, _unixfs = decode_dag_pb(data)
-            children: list[bytes] = []
+    pending = [root]
+    visited = set()
+    returned: set[str] = set()
+    refs: list[dict[str, Any]] = []
+    while pending:
+        cid = pending.pop()
+        if cid in visited:
+            continue
+        visited.add(cid)
+        data = await block_service.get_block(request.app.state.peer, cid, timeout=90.0)
+        codec = parse_cid_codec(cid_to_bytes(parse_cid(cid)))
+        children: list[str] = []
+        if codec == "dag-pb":
+            links, _ = decode_dag_pb(data)
             for link in links:
-                child = _cid_str(link.cid)
-                if child is None:
-                    continue
-                children.append(link.cid)
-                out.append({"Ref": child, "Name": link.name, "Size": link.size})
-            if recursive:
-                for raw_child in children:
-                    child = _cid_str(raw_child)
-                    if child:
-                        await visit(child)
-            return
-        except Exception:
-            pass
+                child = format_cid_for_display(parse_cid(link.cid))
+                children.append(child)
+                refs.append({"Ref": child, "Name": link.name, "Size": link.size})
+                returned.add(child)
+        elif codec in ("dag-json", "dag-cbor", "cbor"):
+            for raw_cid in extract_cids(decode_node(data, codec)):
+                child = format_cid_for_display(parse_cid(raw_cid))
+                children.append(child)
+                if child not in returned:
+                    refs.append({"Ref": child})
+                    returned.add(child)
+        if recursive:
+            pending.extend(reversed(children))
 
-        # dag-cbor / dag-json: structural CID extraction
-        parsed_c = _parse_cid_raw(cid_str)
-        codec = getattr(parsed_c, "codec", None)
-        decoded = None
-        if codec in ("dag-json", "dag-cbor", "cbor"):
-            from py_ipfs_lite.peer import decode_node
-
-            try:
-                decoded = decode_node(data, codec)
-            except Exception:
-                pass
-        if decoded is not None:
-            cids_found = extract_cids(decoded)
-            for raw in cids_found:
-                child = _cid_str(raw)
-                if child is not None and child not in {r["Ref"] for r in out}:
-                    out.append({"Ref": child})
-            if recursive:
-                for raw in cids_found:
-                    child = _cid_str(raw)
-                    if child:
-                        await visit(child)
-
-    await visit(arg)
-    return JSONResponse(content={"Refs": out})
+    return JSONResponse(content={"Refs": refs})

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -26,7 +26,7 @@ async def debug_conns(request: Request) -> Any:
 @router.get("/debug/metrics/prometheus")
 async def metrics(request: Request) -> Any:
     """Expose Prometheus metrics."""
-    peer: Peer = getattr(request.app.state, "peer", None)
+    peer: Peer | None = getattr(request.app.state, "peer", None)
     from py_ipfs_lite.metrics import update_live_metrics
 
     update_live_metrics(peer)
@@ -56,7 +56,7 @@ async def debug_routing_table(request: Request) -> Any:
 
 
 @router.get("/api/v0/debug/memory/leak")
-async def debug_memory_leak(request: Request) -> Any:
+async def debug_memory_leak(request: Request, window: int | None = Query(None)) -> Any:
     """
     Answer "is this a leak?" from object accounting, not from RSS.
 
@@ -65,7 +65,7 @@ async def debug_memory_leak(request: Request) -> Any:
     of exported traffic, and ``orphans.hard_leak`` is a zero-false-positive
     test because orphan ages are lower bounds.
     """
-    peer: Peer = getattr(request.app.state, "peer", None)
+    peer: Peer | None = getattr(request.app.state, "peer", None)
     if peer is None:
         return JSONResponse(content={"state": "NO_PEER"})
     from py_ipfs_lite.leak_watch import get_watch
@@ -73,8 +73,7 @@ async def debug_memory_leak(request: Request) -> Any:
     watch = get_watch(peer)
     if watch is None:
         return JSONResponse(content={"state": "NO_DATA"})
-    window = request.query_params.get("window")
-    report = watch.report(int(window) if window else None)
+    report = watch.report(window)
     return JSONResponse(content=report)
 
 
@@ -106,15 +105,15 @@ async def debug_memory_retention(request: Request) -> Any:
 
 
 @router.get("/api/v0/debug/memory/profile")
-async def debug_memory_profile(request: Request) -> Any:
+async def debug_memory_profile(request: Request, top: int = Query(25)) -> Any:
     """Attribute live memory to subsystems (slow; run on demand)."""
     import trio
 
     from py_ipfs_lite.memory_profile import profile
 
-    peer: Peer = getattr(request.app.state, "peer", None)
+    peer: Peer | None = getattr(request.app.state, "peer", None)
     params = request.query_params
-    top = max(1, min(int(params.get("top", "25")), 200))
+    top = max(1, min(top, 200))
     baseline = params.get("baseline", "").lower()
     detailed = params.get("detail", "0") in ("1", "true", "yes")
     groups = params.get("groups", "1") in ("1", "true", "yes")
@@ -241,7 +240,8 @@ async def debug_memory(request: Request) -> Any:
     try:
         task_objs = [o for o in all_objs if type(o).__name__ == "Task"]
         for t in task_objs:
-            t_name = getattr(t, "name", None)
+            name = getattr(t, "name", None)
+            t_name = str(name) if name else ""
             if t_name and not t_name.startswith("<"):
                 task_counts[t_name] += 1
             elif hasattr(t, "coro") and hasattr(t.coro, "cr_code"):

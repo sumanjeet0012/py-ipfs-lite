@@ -7,18 +7,18 @@ Phases:
   1) DIAL phase  – connect to N peers concurrently over QUIC, measure CPU time
   2) IDLE phase  – hold connections open, sample CPU every 1s to measure steady-state
 
-Key difference from TCP: QUIC runs aioquic event loop per connection (2-3 trio tasks each).
+QUIC runs an aioquic event loop with two or three Trio tasks per connection.
 We measure CPU at different connection counts to find the per-connection cost.
 """
+
 import logging
 import os
-import sys
-import time
 import resource
 import statistics
+import sys
+import time
 
 import trio
-
 from libp2p.crypto.ed25519 import create_new_key_pair
 from libp2p.peer.id import ID
 from libp2p.peer.peerinfo import info_from_p2p_addr
@@ -86,6 +86,7 @@ async def discover_peers(raw_host, seed_infos, needed: int) -> list:
                 addrs = peerstore.get_addrs(pid)
                 if addrs:
                     from libp2p.peer.peerinfo import PeerInfo
+
                     all_peer_infos.append(PeerInfo(pid, addrs))
                     seen_ids.add(pid)
     except Exception:
@@ -146,6 +147,7 @@ async def run_benchmark(target_count: int):
 
     connected = 0
     async with trio.open_nursery() as nursery:
+
         async def try_connect(info):
             nonlocal connected
             try:
@@ -154,6 +156,7 @@ async def run_benchmark(target_count: int):
                 connected += 1
             except Exception:
                 pass
+
         for info in seed_infos[:6]:
             nursery.start_soon(try_connect, info)
 
@@ -202,13 +205,13 @@ async def run_benchmark(target_count: int):
     cpu_dial = cpu_after - cpu_before
     alive = count_alive(raw_host)
 
-    print(f"  DIAL RESULTS:")
+    print("  DIAL RESULTS:")
     print(f"    Success:     {results['ok']}/{len(targets)}")
     print(f"    Wall time:   {wall_dial:.2f}s")
     print(f"    CPU time:    {cpu_dial:.2f}s")
-    print(f"    CPU/Wall:    {cpu_dial/wall_dial:.1f}x")
+    print(f"    CPU/Wall:    {cpu_dial / wall_dial:.1f}x")
     if results["ok"] > 0:
-        print(f"    CPU/dial:    {cpu_dial/results['ok']*1000:.0f}ms per dial")
+        print(f"    CPU/dial:    {cpu_dial / results['ok'] * 1000:.0f}ms per dial")
     print()
 
     # ── Phase 2: IDLE with CPU sampling ────────────────────────────────
@@ -235,7 +238,7 @@ async def run_benchmark(target_count: int):
         total_cpu_time = sum(s[2] for s in samples)
         total_wall_time = sum(s[3] for s in samples)
 
-        print(f"  IDLE RESULTS:")
+        print("  IDLE RESULTS:")
         print(f"    Alive conns:      {alive}")
         print(f"    Samples:          {len(samples)}")
         print(f"    Avg CPU:          {avg_cpu:.1f}%")
@@ -245,8 +248,11 @@ async def run_benchmark(target_count: int):
         print(f"    Total CPU time:   {total_cpu_time:.2f}s")
         print(f"    Total wall time:  {total_wall_time:.1f}s")
         if alive > 0:
-            print(f"    Per-conn CPU:     {avg_cpu/alive:.3f}% per conn")
-            print(f"    Per-conn overhead:{total_cpu_time/alive*1000:.1f}ms per conn per {IDLE_SECONDS}s")
+            print(f"    Per-conn CPU:     {avg_cpu / alive:.3f}% per conn")
+            print(
+                f"    Per-conn overhead: {total_cpu_time / alive * 1000:.1f}ms "
+                f"per conn per {IDLE_SECONDS}s"
+            )
         print()
 
         # Print timeline
@@ -263,15 +269,18 @@ async def run_benchmark(target_count: int):
     print("=" * 70)
     print(f"  SUMMARY for {target_count} connections")
     print("=" * 70)
-    print(f"  Dial CPU:      {cpu_dial:.2f}s ({results['ok']} dials, {wall_dial:.1f}s wall)")
+    print(
+        f"  Dial CPU:      {cpu_dial:.2f}s "
+        f"({results['ok']} dials, {wall_dial:.1f}s wall)"
+    )
     if results["ok"] > 0:
-        print(f"  CPU per dial:  {cpu_dial/results['ok']*1000:.0f}ms")
+        print(f"  CPU per dial:  {cpu_dial / results['ok'] * 1000:.0f}ms")
     if samples:
         print(f"  Idle CPU avg:  {avg_cpu:.1f}% ({alive} connections)")
         if alive > 0:
-            print(f"  Per-conn CPU:  {avg_cpu/alive:.3f}%")
-            print(f"  Projected 200: ~{avg_cpu/alive*200:.1f}% CPU")
-            print(f"  Projected 500: ~{avg_cpu/alive*500:.1f}% CPU")
+            print(f"  Per-conn CPU:  {avg_cpu / alive:.3f}%")
+            print(f"  Projected 200: ~{avg_cpu / alive * 200:.1f}% CPU")
+            print(f"  Projected 500: ~{avg_cpu / alive * 500:.1f}% CPU")
     print("=" * 70)
     print()
 
@@ -302,12 +311,18 @@ async def main():
     print("=" * 70)
     print("  FINAL RESULTS: CPU vs Connection Count")
     print("=" * 70)
-    print(f"  {'Target':>8}  {'Alive':>6}  {'Dial CPU':>10}  {'Idle CPU%':>10}  {'Per-Conn%':>10}")
+    print(
+        f"  {'Target':>8}  {'Alive':>6}  {'Dial CPU':>10}  "
+        f"{'Idle CPU%':>10}  {'Per-Conn%':>10}"
+    )
     print("-" * 70)
     for target in TARGET_COUNTS:
         r = results[target]
         per_conn = r["idle_cpu_pct"] / r["alive"] if r["alive"] > 0 else 0
-        print(f"  {target:>8}  {r['alive']:>6}  {r['dial_cpu']:>9.2f}s  {r['idle_cpu_pct']:>9.1f}%  {per_conn:>9.3f}%")
+        print(
+            f"  {target:>8}  {r['alive']:>6}  {r['dial_cpu']:>9.2f}s  "
+            f"{r['idle_cpu_pct']:>9.1f}%  {per_conn:>9.3f}%"
+        )
     print("=" * 70)
 
     # Check if per-conn CPU is constant (event-loop dominated) or grows
@@ -323,9 +338,15 @@ async def main():
             print()
             print(f"  Per-conn CPU ratio ({last_key} vs {first_key}): {ratio:.2f}x")
             if ratio < 1.5:
-                print("  -> Per-conn CPU is CONSTANT: bottleneck is event-loop overhead, not per-conn work")
+                print(
+                    "  -> Per-connection CPU is constant. "
+                    "Event-loop overhead is the bottleneck."
+                )
             else:
-                print(f"  -> Per-conn CPU SCALES {ratio:.1f}x: bottleneck is per-connection work")
+                print(
+                    f"  -> CPU grows by {ratio:.1f}x per connection. "
+                    "Per-connection work is the bottleneck."
+                )
     print()
 
 
@@ -333,6 +354,7 @@ if __name__ == "__main__":
     # Raise FD limit
     try:
         import resource as _rl
+
         _rl.setrlimit(_rl.RLIMIT_NOFILE, (65536, 65536))
     except Exception:
         pass

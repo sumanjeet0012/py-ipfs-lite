@@ -2,7 +2,7 @@
 
 Complete reference for the `py-ipfs-lite` Python SDK. This page covers every public
 method, class, and exception. For narrative walkthroughs that show these in context,
-see the [guides](../guides/).
+see the [guides](../index.md#guides).
 
 ______________________________________________________________________
 
@@ -442,7 +442,9 @@ ______________________________________________________________________
 
 ## `AddParams`
 
-Parameters controlling how `add_file()` chunks and hashes a file.
+The `chunker` option controls how `add_file()` splits a file. The DAG service
+uses a balanced layout with raw leaves, SHA-256, and up to 174 links per node.
+Keep the other `AddParams` fields at their defaults.
 
 **Import:**
 
