@@ -36,17 +36,11 @@ WORKDIR /app
 # Install uv
 RUN pip install uv
 
-# Bust Docker cache when py-libp2p metrics branch is updated
-ADD https://api.github.com/repos/sumanjeet0012/py-libp2p/git/refs/heads/metrics /tmp/libp2p_version.json
-
 # Copy project files
 COPY . .
 
-# Install the application without using uv's internal cache for git dependencies
-ARG LIBP2P_REV=metrics
-RUN uv pip install --system --no-cache . \
-    && uv pip install --system --no-cache --reinstall-package libp2p \
-       "libp2p @ git+https://github.com/sumanjeet0012/py-libp2p.git@${LIBP2P_REV}"
+# Install the application
+RUN uv pip install --system --no-cache .
 
 # Declare data volume for persistent storage
 VOLUME ["/app/.py_ipfs_lite"]
