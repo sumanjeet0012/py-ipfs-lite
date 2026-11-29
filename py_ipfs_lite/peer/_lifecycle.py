@@ -338,6 +338,13 @@ class LifecycleMixin(
             except Exception as e:
                 logger.debug(f"Deferred nursery exception during close: {e}")
             finally:
+                if self.host is not None:
+                    try:
+                        peerstore = self.host.get_peerstore()
+                        if hasattr(peerstore, "close"):
+                            peerstore.close()
+                    except Exception as e:
+                        logger.debug(f"Error closing peerstore: {e}")
                 self._nursery = None
                 self._state = PeerState.STOPPED
 

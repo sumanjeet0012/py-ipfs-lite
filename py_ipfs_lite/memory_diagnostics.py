@@ -323,7 +323,12 @@ def quic_stream_census(network: Any) -> dict[str, Any]:
 
 def allocator_stats() -> dict[str, Any]:
     """Read jemalloc statistics if it is already loaded into this process."""
-    library = ctypes.CDLL(None)
+    if sys.platform == "win32":
+        return {"backend": "system", "jemalloc_available": False}
+    try:
+        library = ctypes.CDLL(None)
+    except (OSError, TypeError):
+        return {"backend": "system", "jemalloc_available": False}
     control = getattr(library, "mallctl", None)
     if control is None:
         return {"backend": "system", "jemalloc_available": False}
