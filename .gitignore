@@ -18,7 +18,7 @@ venv/
 .idea/
 .vscode/
 
-interop/go-peer/go_peer
+interop/go-peer/go-peer
 
 # Local node state & blockstores
 .py_ipfs_lite/
@@ -51,3 +51,6 @@ fetched_*
 *.pdf
 copy_of_readme.md
 .env
+.opencode-data/
+.playwright-mcp/
+flame*.svg
