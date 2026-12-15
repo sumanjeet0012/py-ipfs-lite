@@ -252,6 +252,11 @@ class ContentMixin(_PeerState):
             except Exception:
                 pass
 
+        if self._exchange is None:
+            raise RuntimeError(
+                "Bitswap exchange is disabled (enable_bitswap=False)."
+            )
+
         # One Bitswap session per logical fetch. Creating a session per block
         # (as the exchange adapter did) spawned N sessions and N DHT provider
         # lookups for an N-block file.
@@ -397,6 +402,10 @@ class ContentMixin(_PeerState):
         data = await self.blockstore.get(cid_to_bytes(cid))  # type: ignore[union-attr]
 
         if data is None:
+            if self._exchange is None:
+                raise BlockNotFoundError(
+                    f"Block not found for CID: {cid_str} (Bitswap disabled)"
+                )
             if provider_addr:
                 maddr = Multiaddr(provider_addr)
                 info = info_from_p2p_addr(maddr)
@@ -556,6 +565,10 @@ class ContentMixin(_PeerState):
         state internally, enabling efficient deduplication of concurrent
         WANT messages for the same CID within the session scope.
         """
+        if self._exchange is None:
+            raise RuntimeError(
+                "Bitswap exchange is disabled (enable_bitswap=False)."
+            )
         return PeerSession(self._exchange)
 
     async def fetch_block(
@@ -577,6 +590,11 @@ class ContentMixin(_PeerState):
         data = await self.blockstore.get(cid_bytes)  # type: ignore[union-attr]
         if data is not None:
             return data
+
+        if self._exchange is None:
+            raise BlockNotFoundError(
+                f"Block not found for CID: {cid} (Bitswap disabled)"
+            )
 
         with trio.fail_after(t_val):
             data = await self._exchange.get_block(  # type: ignore[union-attr]

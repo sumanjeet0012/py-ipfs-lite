@@ -26,7 +26,8 @@ class Config:
     default_timeout: float = 30.0
     max_upload_size: int = 104857600  # 100MB
     max_download_size: int = 104857600  # 100MB
-    # Bitswap DHT-backed provider discovery
+    # Bitswap block exchange and DHT-backed provider discovery
+    enable_bitswap: bool = True
     bitswap_max_providers: int = 10
     bitswap_provider_cache_ttl: float = 300.0
     bitswap_batch_fetch: bool = False
@@ -97,6 +98,15 @@ class Config:
         env_inbound = os.getenv("IPFS_LITE_CONN_MGR_INBOUND_SLOTS")
         if env_inbound is not None:
             self.conn_mgr_inbound_slots = int(env_inbound)
+
+        env_bitswap = os.getenv("IPFS_LITE_ENABLE_BITSWAP")
+        if env_bitswap is not None:
+            self.enable_bitswap = env_bitswap.strip().lower() not in (
+                "0",
+                "false",
+                "no",
+                "off",
+            )
 
         env_metrics = os.getenv("IPFS_LITE_ENABLE_LIBP2P_METRICS")
         if env_metrics is not None:

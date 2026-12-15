@@ -87,6 +87,13 @@ def get_parser() -> argparse.ArgumentParser:
         help="Reprovide interval in seconds",
     )
     daemon_parser.add_argument(
+        "--enable-bitswap",
+        action=argparse.BooleanOptionalAction,
+        dest="enable_bitswap",
+        default=core_defaults.enable_bitswap,
+        help="Enable Bitswap block exchange",
+    )
+    daemon_parser.add_argument(
         "--enable-pubsub",
         action=argparse.BooleanOptionalAction,
         dest="enable_pubsub",

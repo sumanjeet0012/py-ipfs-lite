@@ -64,9 +64,9 @@ class LifecycleMixin(
                 self.routing = await self._create_routing()
             if self.blockstore is None:
                 self.blockstore = self._create_blockstore()
-            if self._exchange is None:
+            if self._exchange is None and self.config.enable_bitswap:
                 self._exchange = self._create_exchange()
-            if self.dag_service is None:
+            if self.dag_service is None and self._exchange is not None:
                 self.dag_service = self._create_dag_service()
 
             # Initialize and update connection managers BEFORE starting host
@@ -125,12 +125,13 @@ class LifecycleMixin(
 
             nursery = await self._exit_stack.enter_async_context(trio.open_nursery())
             self._nursery = nursery
-            if hasattr(self._exchange, "set_nursery"):
+            if self._exchange is not None and hasattr(self._exchange, "set_nursery"):
                 self._exchange.set_nursery(self._nursery)
 
             self._nursery.start_soon(self.reprovider.start)
 
-            await self._exchange.start()
+            if self._exchange is not None:
+                await self._exchange.start()
 
             if self.routing and hasattr(self.routing, "start"):
                 self._nursery.start_soon(self.routing.start)

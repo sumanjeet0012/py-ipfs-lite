@@ -286,6 +286,7 @@ def main() -> None:
                 blockstore_path=parsed_args.blockstore_path,
                 use_ipni=parsed_args.use_ipni,
                 ipni_endpoint=parsed_args.ipni_endpoint,
+                enable_bitswap=parsed_args.enable_bitswap,
                 enable_pubsub=parsed_args.enable_pubsub,
                 pubsub_topics=tuple(
                     t.strip() for t in parsed_args.pubsub_topics.split(",")

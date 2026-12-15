@@ -42,8 +42,10 @@ COPY . .
 # Install the application
 RUN uv pip install --system --no-cache .
 
-# Enable PubSub, Circuit Relay v2, libp2p metrics, and production connection watermarks by default
-ENV IPFS_LITE_ENABLE_PUBSUB=true \
+# Enable PubSub, Circuit Relay v2, libp2p metrics, and production connection watermarks by default;
+# disable Bitswap in the default container image
+ENV IPFS_LITE_ENABLE_BITSWAP=false \
+    IPFS_LITE_ENABLE_PUBSUB=true \
     IPFS_LITE_ENABLE_RELAY=true \
     IPFS_LITE_ENABLE_LIBP2P_METRICS=true \
     IPFS_LITE_CONN_MGR_LOW_WATER=400 \
